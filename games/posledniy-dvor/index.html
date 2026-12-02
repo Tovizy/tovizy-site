@@ -927,6 +927,26 @@ p.sm { font-size: 12.5px; margin: 2px 0 6px; }
 }
 @media (max-width: 700px) { #roster .gt > b { gap: 0 !important; letter-spacing: -.02em; } #roster .gt > b .ic { zoom: .85 !important; margin-left: 3px; } #roster .gt > b .ic:first-child { margin-left: 0; } }
 @media (max-width: 900px) and (min-width: 701px) { #roster { right: 258px !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; } }
+/* v0.36: ровная кнопка тревоги — шляпка в центре кольца, надпись ровно посередине шляпки */
+#alarm:not([hidden]) { width: 92px !important; height: 92px !important; }
+#alarm span { left: 48.8% !important; top: 46.6% !important; transform: translate(-50%, -50%) !important; font-size: 12.5px; letter-spacing: .04em; text-shadow: 0 1px 1px rgba(60,0,0,.95), 0 0 5px rgba(0,0,0,.45) !important; }
+#alarm.on span, #alarm:active:not(:disabled) span { left: 48.8% !important; top: 46.6% !important; }
+#alarm:active:not(:disabled) { transform: scale(.96); }
+@media (max-width: 700px) { #alarm:not([hidden]) { width: 78px !important; height: 78px !important; } #alarm span { font-size: 10.5px !important; letter-spacing: .02em; } #alarm.cd span { font-size: 15px !important; } }
+/* v0.36: скорости, звук и меню — одна бакелитовая панель с сегментами вместо отдельных кнопок */
+#speed { border: 9px solid transparent !important; border-image: var(--k-btn) 30 fill / 9px stretch !important; padding: 0 2px !important; gap: 0 !important; background: none !important; box-shadow: none !important; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); align-items: stretch; }
+#speed button { border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; filter: none !important; min-width: 0 !important; width: 40px; height: 32px; padding: 0 !important; margin: 0 !important; color: var(--ivory2) !important; position: relative; transition: color .15s, background .15s; }
+#speed button + button::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 1px; background: rgba(0,0,0,.75); box-shadow: 1px 0 0 rgba(255,238,210,.09); pointer-events: none; }
+#speed #sndBtn { margin-left: 5px !important; } #speed #sndBtn::before { left: -3px; width: 2px; }
+#speed button:hover { color: #fff !important; background: radial-gradient(ellipse at 50% 55%, rgba(255,238,210,.08), transparent 75%) !important; }
+#speed button:active { transform: translateY(1px); }
+#speed button.on { color: #ffd38a !important; background: radial-gradient(ellipse at 50% 58%, rgba(255,170,60,.32), rgba(255,140,40,.06) 60%, transparent 80%) !important; text-shadow: 0 0 8px rgba(255,170,60,.85); }
+#speed button.on svg { filter: drop-shadow(0 0 4px rgba(255,170,60,.85)); }
+#speed button[data-sp="0"].on { color: #ff9a84 !important; text-shadow: 0 0 8px rgba(255,80,50,.8); background: radial-gradient(ellipse at 50% 58%, rgba(255,80,50,.26), transparent 78%) !important; }
+@media (max-width: 700px) {
+  #speed { height: 40px !important; border-width: 7px !important; border-image-width: 7px !important; padding: 0 1px !important; margin-right: 8px; align-self: center; }
+  #speed button { width: 31px !important; height: 26px !important; font-size: 11px; } #speed #sndBtn { display: none !important; }
+}
 </style>
 <div id="app">
   <canvas id="cv" aria-label="Двор"></canvas>
@@ -5608,7 +5628,7 @@ const ic = (name, s) => { s = s || 1; const q = P3[name]; if (q) { const z = Mat
   function peek(ms) { const L = $('#left'); L.classList.add('peek'); clearTimeout(peek.t); peek.t = setTimeout(() => L.classList.remove('peek'), ms); }
   function hintOf(NL, G, RI) {
     const top2 = NL.find(n => n.sev >= 2), top = top2 || NL.find(n => n.sev >= 1 && !['dinner', 'fire', 'def', 'horde', 'lazy', 'heaps'].includes(n.id)), mq = Sim.mqInfo(S)[0], SD = Sim.storyDest(S), sk = Object.keys(SD).find(k => k[0] !== '_'), sd = sk && Sim.DEST.find(q => q.id === sk);
-    const cap = RI ? '<em>Радио</em><i> · ' + RI.need + '</i>' : G ? `<em>Цель ${G.no}/${G.of}</em><i> · ${G.text}</i>` : '', story = G && G.map && !RI ? { t: '★ Карта района — нажмите', full: 'Откройте карту: видно, откуда ползёт грибница.', sev: 1, tg: { map: 1 } } : G && G.kup && S.myc && S.myc.kup >= Sim.KUPN && !RI ? { t: '★ Окопайте двор купоросом — нажмите', full: 'Купорос есть: окопайте двор на карте.', sev: 1, tg: { map: 1 } } : sd && !RI ? { t: `★ По сюжету: «${sd.n}» — нажмите`, full: 'Куда идти дальше: ' + SD[sk], sev: 1, tg: { exp: sk } } : null, line = top2 ? { t: shortOf(top2), full: top2.text, sev: top2.sev, tg: top2.target } : story || (top ? { t: shortOf(top), full: top.text, sev: top.sev, tg: top.target } : mq ? { t: mq.t, full: mq.d, sev: 1, tg: mq.target } : null);
+    const cap = RI ? '<em>Радио</em><i> · ' + RI.need + '</i>' : G ? `<em>Цель</em><i> · ${G.text}</i>` : '', story = G && G.map && !RI ? { t: '★ Карта района — нажмите', full: 'Откройте карту: видно, откуда ползёт грибница.', sev: 1, tg: { map: 1 } } : G && G.kup && S.myc && S.myc.kup >= Sim.KUPN && !RI ? { t: '★ Окопайте двор купоросом — нажмите', full: 'Купорос есть: окопайте двор на карте.', sev: 1, tg: { map: 1 } } : sd && !RI ? { t: `★ По сюжету: «${sd.n}» — нажмите`, full: 'Куда идти дальше: ' + SD[sk], sev: 1, tg: { exp: sk } } : null, line = top2 ? { t: shortOf(top2), full: top2.text, sev: top2.sev, tg: top2.target } : story || (top ? { t: shortOf(top), full: top.text, sev: top.sev, tg: top.target } : mq ? { t: mq.t, full: mq.d, sev: 1, tg: mq.target } : null);
     return { h: `<small>${cap}</small>` + (line ? `<span class="s${line.sev}">${line.t}</span>` : ''), need: line ? JSON.stringify(line.tg || {}) : null, title: (line ? line.full + '\n' : '') + (RI ? RI.t + ': ' + RI.need : G ? G.text : '') };
   }
 
@@ -6011,7 +6031,7 @@ function begin(saved, pair) { audioInit(); start(saved, pair); started = true; m
     try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = BASE + 'atlas.png'; }); AW = im.naturalWidth; AH = im.naturalHeight; View.init($('#cv')); } catch (e) { $('#loadMsg').textContent = 'Не удалось запустить игру: ' + (e && e.message ? e.message : 'нет картинок') + '. Обновите страницу.'; return; }
     $('#res').innerHTML = Object.keys(RES).map(k => `<div class="chip" data-k="${k}" title="${RES[k]}">${ic(k, 1.3)}<div><b>0</b><small></small></div></div>`).join('') + `<div class="chip" data-k="ppl" title="Люди и спальные места">${ic('people', 1.3)}<div><b>0</b><small></small></div></div>`;
     document.querySelectorAll('#speed [data-sp]').forEach(b => { b.innerHTML = svgI(['u_pause', 'u_play', 'u_ff', 'u_fff'][+b.dataset.sp], 17); }); { const mb = $('#menuBtn'); if (mb) mb.innerHTML = svgI('u_menu', 18); }      /* v0.31.1: чёткие значки скорости */
-    wire(); $('#loadMsg').textContent = 'Версия 0.35 · игра сохраняется сама в этом браузере; сохранения прошлых версий подходят. Звуки — записи с OpenGameArt и BigSoundBank (CC0), музыка — Suno и ElevenLabs, голоса жителей — ElevenLabs.'; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
+    wire(); $('#loadMsg').textContent = 'Версия 0.36 · игра сохраняется сама в этом браузере; сохранения прошлых версий подходят. Звуки — записи с OpenGameArt и BigSoundBank (CC0), музыка — Suno и ElevenLabs, голоса жителей — ElevenLabs.'; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
     document.addEventListener('visibilitychange', () => { mHid = document.hidden; if (!ac || !mbus) return; for (const d of mDk) if (d.id && !d.bs) { try { if (mHid) d.el.pause(); else { const pr = d.el.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {} } musTick(); }); requestAnimationFrame(loop);
     // мост для площадок (gp.js): скорость, окна, звук — без вмешательства в логику игры
     window.__dvorCtl = { speed: () => speed, setSpeed: n => { const t = S ? S.tutSpeed : 0; setSpeed(n); if (S) S.tutSpeed = t; }, modal: () => modal, started: () => started, S: () => S,
