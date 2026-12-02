@@ -4103,12 +4103,17 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   const hsh = (x, y, z, i) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + i * 4.137) * 43758.5453; return v - Math.floor(v); };            // оттенок грани зависит только от места: мир не «мигает» при пересборке
   const adiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
+  /* v0.39.2: цвета построек «грязнее» — чужие оттенки (зелёный, синий, красный, сиреневый) сильно приглушены, тёплые бурые почти не трогаем, светлое притушено, всё чуть в землю */
+  const MUD = new THREE.Color('#4e4438'), HSL = { h: 0, s: 0, l: 0 }, mudC = new Map();
+  function mud(c) { if (!c || !c.isColor) { if (typeof c !== 'string' && typeof c !== 'number') return c; c = C(c); } const k = c.getHex(); let o = mudC.get(k); if (o) return o; c.getHSL(HSL); let { h, s, l } = HSL; const warm = h > 0.03 && h < 0.14;
+    s = warm ? (s > 0.38 ? 0.38 + (s - 0.38) * 0.4 : s) : Math.min(0.2, s * 0.45); if (l > 0.55) l = 0.55 + (l - 0.55) * 0.45;
+    o = new THREE.Color().setHSL(h, s, l).lerp(MUD, 0.12); if (mudC.size < 4000) mudC.set(k, o); return o; }
   /* ---- сборщик геометрии с цветом по граням ---- */
   class Bat {
     constructor() { this.p = []; this.c = []; this.n = []; this.w = []; this.u = []; this.kind = 0; this.swf = null; }             // kind — фактура для шейдера, swf(v) — насколько вершину качает ветер
-    quad(a, b, c, d, col) { const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize(), U = a.distanceTo(b), Vv = a.distanceTo(d), f = this.swf, kd = this.kind, vs = [a, b, c, a, c, d], us = [0, 0, U, 0, U, Vv, 0, 0, U, Vv, 0, Vv];
+    quad(a, b, c, d, col) { if (this.mute) col = mud(col); const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize(), U = a.distanceTo(b), Vv = a.distanceTo(d), f = this.swf, kd = this.kind, vs = [a, b, c, a, c, d], us = [0, 0, U, 0, U, Vv, 0, 0, U, Vv, 0, Vv];
       for (let i = 0; i < 6; i++) { const v = vs[i]; this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.w.push(f ? f(v) : 0, kd); this.u.push(us[i * 2], us[i * 2 + 1], U, Vv); } }
-    tri(a, b, c, col) { const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize(), f = this.swf, kd = this.kind; for (const v of [a, b, c]) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.w.push(f ? f(v) : 0, kd); this.u.push(0, 0, 0, 0); } }
+    tri(a, b, c, col) { if (this.mute) col = mud(col); const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize(), f = this.swf, kd = this.kind; for (const v of [a, b, c]) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.w.push(f ? f(v) : 0, kd); this.u.push(0, 0, 0, 0); } }
     box(x, y, z, w, h, d, col, ry, o) { o = o || {}; const c = typeof col === 'string' ? C(col) : col, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0), tw = o.top == null ? 1 : o.top, P = (lx, ly, lz) => new THREE.Vector3(x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs), a = w / 2, b = d / 2, at = a * tw, bt = b * tw;
       const v = [P(-a, 0, -b), P(a, 0, -b), P(a, 0, b), P(-a, 0, b), P(-at, h, -bt), P(at, h, -bt), P(at, h, bt), P(-at, h, bt)], k = o.var == null ? 0.05 : o.var, s = (f, i) => { const cc = c.clone(); cc.multiplyScalar(f * (1 + (hsh(x, y + h, z, i + w) - 0.5) * k)); return cc; };
       this.quad(v[3], v[2], v[6], v[7], s(1, 0)); this.quad(v[1], v[0], v[4], v[5], s(1, 1)); this.quad(v[2], v[1], v[5], v[6], s(1, 2)); this.quad(v[0], v[3], v[7], v[4], s(1, 3)); this.quad(v[7], v[6], v[5], v[4], s(1.06, 4)); return this; }
@@ -4613,7 +4618,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     farG = b.mesh(MAT, false); scene.add(farG); }
   function buildStatic(S) {
     if (!farG) buildFar();
-    rs(7); const b = new Bat(), g = new Bat(), Rr = Sim.R(S), kr = k0rect(Rr); smokers.length = 0;
+    rs(7); const b = new Bat(), g = new Bat(), Rr = Sim.R(S), kr = k0rect(Rr); smokers.length = 0; b.mute = 1;      // v0.39.2: всё рукотворное во дворе — в грязной палитре
     fence(b, g, S); buildGate(S);
     // костёр и очаг
     for (let i = 0; i < 8; i++) b.box(Math.cos(i * 0.785) * 0.7, 0, Math.sin(i * 0.785) * 0.7, 0.34, 0.24, 0.3, '#8d8f93', i); b.box(0, 0, 0, 0.9, 0.16, 0.2, '#4a3020', 0.6); b.box(0, 0, 0, 0.9, 0.16, 0.2, '#4a3020', 2.2);
@@ -4627,8 +4632,8 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
       b.box(x, 0, z, 0.64, 0.17, 1.0, '#3a2e22', ry); b.box(x, 0.17, z, 0.5, 0.06, 0.82, '#4a3b2b', ry); b.box(hx, 0, hz, 0.08, 1.08, 0.08, '#6a5038'); b.box(hx, 0.66, hz, 0.48, 0.07, 0.07, '#6a5038', ry); b.box(hx, 0.88, hz, 0.24, 0.05, 0.05, '#6a5038', ry); b.beam(new V3(hx - tx * 0.17, 0.27, hz - tz * 0.17), new V3(hx + tx * 0.17, 0.4, hz + tz * 0.17), 0.05, '#6a5038'); });
     for (const t of S.turs || []) if (t.pt != null && t.pt < Sim.NPT[S.yard]) turret(b, g, S, t);
     // лес, свалка с гаражами, дорога с фонарями, руины
-    Sim.FOREST.forEach((t, i) => { if (inRect(kr, t.x, t.z, 0.9)) return; if (S.trees[i] > 0) tree(b, t.x, t.z, t.s, t.birch); else if (S.trees[i] > -1e8) { b.cyl(t.x, 0, t.z, 0.24 * t.s, 0.35, '#6a4e34', 6); b.cyl(t.x, 0.35, t.z, 0.2 * t.s, 0.02, '#c9a274', 6); } });
-    Sim.HEAPS.forEach((_, i) => { rs(500 + i * 13); const h = Sim.heapPos(S, i), n = S.heaps[i]; if (n <= 0) { b.box(h.x, 0, h.z, 1.4, 0.08, 1.2, '#4a4844', i); return; } for (let k = 0; k < Math.ceil(n / 2); k++) b.box(h.x + rr(-0.4, 0.4), k * 0.26, h.z + rr(-0.4, 0.4), rr(0.7, 1.3), 0.26, rr(0.6, 1.1), ['#6c727a', '#7a4a36', '#565d68', '#6a3a30', '#5f6a54'][(i + k) % 5], rr(0, 3)); if (i % 3 === 0) { b.cyl(h.x + 0.9, 0, h.z + 0.7, 0.4, 0.26, '#26262a', 8); b.cyl(h.x + 0.9, 0.26, h.z + 0.7, 0.24, 0.02, '#3a3a40', 8); } });
+    b.mute = 0; Sim.FOREST.forEach((t, i) => { if (inRect(kr, t.x, t.z, 0.9)) return; if (S.trees[i] > 0) tree(b, t.x, t.z, t.s, t.birch); else if (S.trees[i] > -1e8) { b.cyl(t.x, 0, t.z, 0.24 * t.s, 0.35, '#6a4e34', 6); b.cyl(t.x, 0.35, t.z, 0.2 * t.s, 0.02, '#c9a274', 6); } });
+    b.mute = 1; Sim.HEAPS.forEach((_, i) => { rs(500 + i * 13); const h = Sim.heapPos(S, i), n = S.heaps[i]; if (n <= 0) { b.box(h.x, 0, h.z, 1.4, 0.08, 1.2, '#4a4844', i); return; } for (let k = 0; k < Math.ceil(n / 2); k++) b.box(h.x + rr(-0.4, 0.4), k * 0.26, h.z + rr(-0.4, 0.4), rr(0.7, 1.3), 0.26, rr(0.6, 1.1), ['#6c727a', '#7a4a36', '#565d68', '#6a3a30', '#5f6a54'][(i + k) % 5], rr(0, 3)); if (i % 3 === 0) { b.cyl(h.x + 0.9, 0, h.z + 0.7, 0.4, 0.26, '#26262a', 8); b.cyl(h.x + 0.9, 0.26, h.z + 0.7, 0.24, 0.02, '#3a3a40', 8); } });
     S.vehs.filter(v => v.type !== 'heli').slice(Sim.parkCap(S)).forEach((v, i) => veh(b, g, v.type, Rr + 5.5 + i * 5.4, 5.8, 1.2 + i * 0.3, v.fixed, 0.8));
     { const hv = S.vehs.find(v => v.type === 'heli'), pd = Sim.PAD(S); if (hv) { helipad(b, pd.x, pd.z); heli(b, g, pd.x, pd.z, 0.55, { wreck: !hv.fixed, rust: hv.fixed ? 0.15 : 0.8, lit: hv.fixed, away: hv.away }); } }
 
@@ -4962,7 +4967,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
         b.box(x, 0, z, 3.6, 0.05, 3.2, '#4a4844', ry, { var: 0.02 }); for (const lx of [-1.72, 0, 1.72]) { const [px, pz] = P(lx, 0.1); b.box(px, 0.05, pz, 0.08, 0.01, 2.6, '#d8d2c0', ry); } { const [px, pz] = P(0, -1.2); b.box(px, 0.05, pz, 3.5, 0.01, 0.08, '#d8d2c0', ry); }
         const [rx, rz] = P(1.4, 1.35); for (let i = 0; i < 4; i++) { const [qx, qz] = P(0.95 + i * 0.25, 1.35); b.box(qx, 0, qz, 0.25, 0.55, 0.32, i % 2 ? '#d8d2c0' : '#b33a32', ry); } } }
   };
-  const withX = (f, t) => (b, g, x, z, ry, tier, S, slot) => { const nf = NEW[t] && NEW[t][tier]; if (nf) nf(b, g, x, z, ry, tier, S, slot); else f(b, g, x, z, ry, tier, S, slot); extras(b, g, t, x, z, ry, tier); };
+  const withX = (f, t) => (b, g, x, z, ry, tier, S, slot) => { const nf = NEW[t] && NEW[t][tier], m0 = b.mute; b.mute = 1; if (nf) nf(b, g, x, z, ry, tier, S, slot); else f(b, g, x, z, ry, tier, S, slot); extras(b, g, t, x, z, ry, tier); b.mute = m0; };
   const FIT = { x0: -2.1, x1: 2.1, z0: -1.7, z1: 1.6 }, BLD = { house: withX(house, 'house'), store: withX(store, 'store'), shop: withX(shop, 'shop'), kitchen: withX(kitchen, 'kitchen'), infirm: withX(infirm, 'infirm'), park: withX(park, 'park'), pen: withX(pen, 'pen'), well: withX(well, 'well') };
   function fitB(b, g, type, tier, x, z, ry, S, slot) {
     const tb = new Bat(), tg = new Bat(), s0 = smokers.length; BLD[type](tb, tg, 0, 0, 0, tier, S, slot); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -6146,7 +6151,7 @@ function begin(saved, pair) { audioInit(); start(saved, pair); started = true; m
     try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = BASE + 'atlas.png'; }); AW = im.naturalWidth; AH = im.naturalHeight; View.init($('#cv')); } catch (e) { $('#loadMsg').textContent = "Couldn't start the game: " + (e && e.message ? e.message : "no images") + ". Refresh the page."; return; }
     $('#res').innerHTML = Object.keys(RES).map(k => `<div class="chip" data-k="${k}" title="${RES[k]}">${ic(k, 1.3)}<div><b>0</b><small></small></div></div>`).join('') + `<div class="chip" data-k="ppl" title="People and sleeping places">${ic('people', 1.3)}<div><b>0</b><small></small></div></div>`;
     document.querySelectorAll('#speed [data-sp]').forEach(b => { b.innerHTML = svgI(['u_pause', 'u_play', 'u_ff', 'u_fff'][+b.dataset.sp], 17); }); { const mb = $('#menuBtn'); if (mb) mb.innerHTML = svgI('u_menu', 18); }      /* v0.31.1: чёткие значки скорости */
-    wire(); $('#loadMsg').textContent = "Version 0.39.1 · the game saves itself in this browser; saves from earlier versions work. Sounds are recordings from OpenGameArt and BigSoundBank (CC0), music by Suno and ElevenLabs, residents' voices by ElevenLabs."; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
+    wire(); $('#loadMsg').textContent = "Version 0.39.2 · the game saves itself in this browser; saves from earlier versions work. Sounds are recordings from OpenGameArt and BigSoundBank (CC0), music by Suno and ElevenLabs, residents' voices by ElevenLabs."; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
     document.addEventListener('visibilitychange', () => { mHid = document.hidden; if (!ac || !mbus) return; for (const d of mDk) if (d.id && !d.bs) { try { if (mHid) d.el.pause(); else { const pr = d.el.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {} } musTick(); }); requestAnimationFrame(loop);
     // мост для площадок (gp.js): скорость, окна, звук — без вмешательства в логику игры
     window.__dvorCtl = { speed: () => speed, setSpeed: n => { const t = S ? S.tutSpeed : 0; setSpeed(n); if (S) S.tutSpeed = t; }, modal: () => modal, started: () => started, S: () => S,
