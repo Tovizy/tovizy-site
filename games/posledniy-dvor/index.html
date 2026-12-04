@@ -2906,7 +2906,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   const spot = p => { const a = 0.7 + p.id * 2.4, r = 2.5 + (p.id % 3) * 0.7; return { x: r * Math.cos(a), z: r * Math.sin(a) }; };      // у каждого своё место у костра
   function arc(r, a0, a1, out) { const d = adiff(a0, a1), n = Math.max(1, Math.ceil(Math.abs(d) / 0.3)); for (let i = 1; i <= n; i++) { const a = a0 + d * i / n; out.push({ x: r * Math.cos(a), z: r * Math.sin(a) }); } }
   function route(S, a, b) {                                          // путь без прохода сквозь постройки и забор
-    const Rr = R(S), ra = hyp(a.x, a.z), rb = hyp(b.x, b.z), aa = ang(a.x, a.z), ab = ang(b.x, b.z), ina = ra < Rr, inb = rb < Rr, out = [];
+    const Rr = R(S), ra = hyp(a.x, a.z), rb = hyp(b.x, b.z), aa = ang(a.x, a.z), ab = ang(b.x, b.z), ina = ra < RA(S,aa), inb = rb < RA(S,ab), out = [];
     const inside = (r0, a0, r1, a1) => { if (Math.abs(r0 - r1) < 1.3 || (r0 < 4.6 && r1 < 4.6)) { const rm = Math.max(3.4, (r0 + r1) / 2); if (Math.abs(adiff(a0, a1)) > 0.35 && rm >= 3.4) arc(rm, a0, a1, out); return; }
       const s = Math.abs(adiff(a0, 0)) + Math.abs(adiff(0, a1)) <= Math.abs(adiff(a0, Math.PI)) + Math.abs(adiff(Math.PI, a1)) ? 0 : Math.PI; if (r0 >= 3.4) arc(r0, a0, s, out); out.push({ x: r1 * Math.cos(s), z: r1 * Math.sin(s) }); if (r1 >= 3.4) arc(r1, s, a1, out); };
     const outside = (r0, a0, r1, a1) => { const ro = Rr + 2.6; if (Math.abs(adiff(a0, a1)) > 0.5) { out.push({ x: ro * Math.cos(a0), z: ro * Math.sin(a0) }); arc(ro, a0, a1, out); } };
@@ -3173,7 +3173,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   function bedOf(S, p) { let n = 0; const idx = S.people.indexOf(p); for (let i = 0; i < S.slots.length; i++) { const s = S.slots[i]; if (!s || !s.built || s.type !== 'house') continue; n += T.house.tiers[s.tier].beds; if (idx < n) { const si = slotInfo(i); return { x: si.dx, z: si.dz, slot: i }; } } return null; }
   function drop(S, p) { if (p.carry) { gain(S, p.carry.k, p.carry.n, p); p.carry = null; } }      // ноша — на склад. v0.40: ящик с вертолёта теперь heliDrop, раньше одноимённая функция перекрывала эту
   function toBed(S, p, dt, spd) { if (p.st === 'sleep' || p.st === 'camp') return; const b = bedOf(S, p); if (!b) { if (p.st !== 'toCamp') { const s = spot(p); go(S, p, { x: s.x * 0.8, z: s.z * 0.8 }, 'toCamp'); } if (walk(p, dt, spd)) p.st = 'camp'; return; } if (p.st !== 'toHome') go(S, p, b, 'toHome'); if (walk(p, dt, spd)) p.st = 'sleep'; }
-  function toHub(S, p, dt, spd) { if (p.st === 'idle' && !p.path) return; if (p.st !== 'toHub') go(S, p, spot(p), 'toHub'); if (walk(p, dt, spd)) { p.st = 'idle'; p.face = Math.atan2(-p.x, -p.z); } }
+  function toHub(S, p, dt, spd) { if (p.st === 'idle' && !p.path && hyp(p.x, p.z) < 4.6) return; if (p.st !== 'toHub' || !p.path) go(S, p, spot(p), 'toHub'); if (walk(p, dt, spd)) { p.st = 'idle'; p.face = Math.atan2(-p.x, -p.z); } }
 
   function assignGuards(S) {                                         // кто на смене и кому куда встать
     const Rr = R(S), night = S.clock >= DAY - 12, alert = S.alarm.t > 0 || S.zin, G = S.people.filter(p => p.job === 'guard' && p.wound <= 0 && !p.trip), zs = S.zs.filter(z => !z.dead && z.st !== 'in' && z.st !== 'leave' && z.st !== 'hide' && (z.st !== 'sit' || z.focus)), duty = [];      // v0.26: сидящий Ломкий не стягивает к себе сторожей
@@ -3236,7 +3236,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   function danger(S, p, dt, spd) {                                   // работник за забором и зомби рядом: с оружием дерётся, без — бежит домой
     const Rr = R(S);
     if (p.scare > 0) { let near = false; for (const z of S.zs) if (!z.dead && z.st !== 'sit' && z.st !== 'hide' && z.st !== 'leave' && hyp(z.x - p.fx, z.z - p.fz) < 10) { near = true; break; } p.scare = near ? Math.max(p.scare, 3) : p.scare - dt; if (p.scare > 0) { toHub(S, p, dt, spd * 1.15); return true; } }
-    if (hyp(p.x, p.z) < Rr + 0.3) { if (p.st === 'melee' || p.st === 'throw') p.st = 'idle'; return false; }
+    if (hyp(p.x, p.z) < RA(S, ang(p.x, p.z)) + 0.15) { if (p.st === 'melee' || p.st === 'throw') p.st = 'idle'; return false; }
     let n = 0, best = null, bd = 5.5; for (const z of S.zs) { if (z.dead || z.st === 'in' || z.st === 'sit' || z.st === 'hide' || z.st === 'leave' || ZT[z.type].still) continue; const d = hyp(z.x - p.x, z.z - p.z); if (d < 7) n++; if (d < bd) { bd = d; best = z; } }
     if (!best) { if (p.st === 'melee' || p.st === 'throw') p.st = 'idle'; return false; }
     if (p.w && p.e > 10 && n <= 2 && bd > (gunOf(p) !== STONE ? 1.3 : 2.4)) { toss(S, p, best, dt); return true; }      /* v0.31: подходит — сначала камни или выстрел */
@@ -3253,6 +3253,8 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     { const cold = 1 - 0.6 * (S.cold || 0); const nt = isNight(S); let r = st === 'charge' ? 0.45 : st === 'sleep' ? (nt ? EN.sleep * MKN : EN.nap) * (p.hungry ? 0.75 : 1) * (p.thirst ? 0.6 : 1) * cold : st === 'camp' ? (S.day >= 7 ? 0.24 : 0.32) * cold * (nt ? MKN : 1) : st === 'wounded' ? 0.25 : st === 'idle' ? 0.18 : (st === 'post' ? -EN.post : -EN.work) * MKD * (p.hungry ? 1.15 : 1); if (r < 0 && nt && st === 'post') r *= 1.35 + (EN.pn - 1.35) * Math.min(1, (S.day - 1) / 5); else if (r < 0 && nt && p.nw === S.day && !(p.sh && NIGHTJ[p.job])) r *= EN.night; /* v0.17: ночь на посту выматывает — сторожей надо менять */ p.e = clamp(p.e + r * dt, 0, 100); }      // ночная смена выматывает в 1,4 раза быстрее
     if (p.wound > 0) return tickWound(S, p, dt, spd);
     if (p.inf && p.inf.iso) { p.carry = null; p.post = null; return toBed(S, p, dt, spd); }      // запертый укушенный лежит и ждёт
+    // v0.41: замечают опасность и свободные, и врачи/повара, и входящий новичок.
+    if (!p.ko && !(p.post && p.st === 'post') && danger(S, p, dt, spd)) return;
     if (!p.ko && p.e <= 5) { p.ko = true; S.ev.push({ t: 'ko', id: p.id }); } else if (p.ko && p.e >= (p.job === 'guard' && (p.sh === 0) === (S.clock < DAY - 12) ? 40 : 55)) p.ko = false;      // v0.20.1: в свою смену сторож встаёт раньше
     if (p.fin) { if (!p.carry || p.st !== 'toStore') p.fin = false; else { if (walk(p, dt, spd * 0.92)) { drop(S, p); p.st = 'idle'; p.path = null; p.fin = false; } return; } }
     if (tickDoc(S, p, dt, spd)) return;
@@ -3413,10 +3415,25 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   function wound(S, p, z) { if (p.wound > 0) return; if (p.look === MISH_LOOK) { S.ev.push({ t: 'mishShrug', id: p.id, x: p.x, z: p.z }); return; } if (p.pot === POTD && rnd(S) < 0.8) { S.ev.push({ t: 'punch', id: p.id, x: p.x, z: p.z }); if (z && !z.dead && ZT[z.type] && !ZT[z.type].still) { z.hp -= 14; z.hit = 0.15; if (z.hp <= 0) killZ(S, z, 'punch'); } return; }      // под зельем вместо раны — сдача
     p.wound = 100; p.post = null; p.want = null; p.scare = 0; S.night.wounded++; if (z) bite(S, p, z); S.ev.push({ t: 'wound', id: p.id }); if (S.day >= 2 && !hasDoc(S, 1)) startMQ(S, 'medic'); }
   function die(S, p) { if (p.look === MISH_LOOK) { p.wound = 0; S.ev.push({ t: 'mishShrug', id: p.id, x: p.x, z: p.z }); return; } S.lastDead = p.name; onDeath(S, p); removePerson(S, p); moodFx(S, 'dead'); S.stats.dead++; S.night.dead = (S.night.dead || 0) + 1; S.ev.push({ t: 'dead', name: p.name, f: p.f, x: p.x, z: p.z }); }
+  // v0.41: шанс раны разыгрывается на завершённом ударе, после видимого замаха.
+  function hitHuman(S,z,h,t) {
+    if(h.wound>0) { if(S.threat>3&&!t.small&&rnd(S)<.2) die(S,h); return; }
+    if(h.st==='sleep'||h.st==='camp') { h.st='idle';h.path=null; }
+    const trained=Math.max(.65,skMul(h,'melee')), armed=h.w&& !isGun(h.w), ready=['melee','fight'].includes(h.st), fleeing=h.scare>0;
+    const chance=clamp((t.small ? .12 : .4)*(1-armK(h.a))*(armed ? .78 : 1)*(ready ? .7 : 1)*(fleeing ? .72 : 1)*(h.e<25 ? 1.2 : 1)/Math.sqrt(trained),.02,.55);
+    if(t.small) h.slow=2.5; if(t.grip) h.slow=Math.max(h.slow||0,2.2);
+    S.ev.push({t:'bash',x:h.x,z:h.z}); wear(S,h,'a',t.small?1:4);
+    if(rnd(S)<chance) wound(S,h,z); else skAdd(S,h,'melee',.12);
+  }
+  function swingHuman(S,z,h,t,dt) {
+    if(hyp(z.x-h.x,z.z-h.z)>1.05 || !zLineClear(S,z,h,z.st!=='in')) { z.contact=null;z.windup=0;return; }
+    if(z.contact!==h.id) { z.contact=h.id;z.windup=t.small ? .45 : .7;z.act=1;return; }
+    z.windup-=dt;z.act=1;if(z.windup<=0){hitHuman(S,z,h,t);z.windup=t.small?1.1:1.6;}
+  }
   function tickZombies(S, dt) {
     const Rr = R(S), G = S.guest && !S.guest.mimic ? S.guest : null;
-    const hitP = (z, h, t) => { S.ev.push({ t: 'bash', x: h.x, z: h.z }); if (t.small) { h.slow = 2.5; if (rnd(S) < 0.1 * (1 - armK(h.a))) wound(S, h, z); return; } if (t.grip) h.slow = Math.max(h.slow || 0, 2.2); wear(S, h, 'a', 4); if (rnd(S) < (h.st === 'melee' ? 0.2 : 0.4) * (1 - armK(h.a))) wound(S, h, z); };
-    for (const z of S.zs) { if (z.dead) continue; const t = ZT[z.type]; let spd = t.spd * (z.sk || 1), dm = 1; z.tuned = 0;
+    const hitP = (z,h,t) => swingHuman(S,z,h,t,dt);
+    for (const z of S.zs) { if (z.dead) continue; const contact=S.people.find(p=>p.id===z.contact); if(!contact||hyp(contact.x-z.x,contact.z-z.z)>1.05){z.contact=null;z.windup=0;} const t = ZT[z.type]; let spd = t.spd * (z.sk || 1), dm = 1; z.tuned = 0;
       if (z.st === 'leave') { const r = hyp(z.x, z.z) || 1, v = Math.max(0.7, spd || 0.7) * 1.5; z.x += z.x / r * v * dt; z.z += z.z / r * v * dt; z.face = Math.atan2(z.x, z.z); z.act = 0; z.hunt = null; if (z.hit > 0) z.hit -= dt; if (r > Rr + 27) z.dead = true; continue; }      // v0.20: с рассветом уцелевшие уходят от забора
       if (z.st === 'attack' || z.st === 'walk' || z.st === 'stand' || z.st === 'offer' || z.st === 'hold') { const r = hyp(z.x, z.z) || 1, rm = RA(S, ang(z.x, z.z)) + (z.st === 'attack' || z.st === 'walk' ? 0.7 : 2.5); if (r < rm) { z.x *= rm / r; z.z *= rm / r; } }      // забор отодвинули — снаружи стоявшие не должны остаться во дворе
       if (z.hit > 0) z.hit -= dt; if (z.lame) spd *= 0.6; else if (t.twin) dm = 1.25;
@@ -3427,11 +3444,11 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
       if (t.lure && tickLure(S, z, dt, spd, hitP)) continue; if (t.sneak && tickSneak(S, z, dt, spd)) continue;
       if (t.twin && !z.lame && z.hp < z.mhp * 0.5) { z.lame = 1; S.ev.push({ t: 'twin', x: z.x, z: z.z }); } if (z.gr > 0) { z.gr -= dt; z.act = 0; continue; }
       if (z.st === 'walk') {
-        z.ht -= dt; if (z.ht <= 0) { z.ht = 0.5; let best = null, bd = t.small ? 6 : 8; for (const p of S.people) { if (p.wound > 0 || p.trip || hyp(p.x, p.z) < Rr + 0.4 || (p.post && p.post.kind === 't' && p.st === 'post')) continue; const d = hyp(p.x - z.x, p.z - z.z); if (d < bd) { bd = d; best = p; } } z.hunt = best ? best.id : null; z.hg = !best && G && hyp(G.x - z.x, G.z - z.z) < 9 ? 1 : 0; }
+        z.ht -= dt; if (z.ht <= 0) { z.ht = 0.5; let best = null, bd = t.small ? 6 : 8; for (const p of S.people) { if (p.wound > 0 || p.trip || hyp(p.x, p.z) < RA(S,ang(p.x,p.z)) + 0.15 || (p.post && p.post.kind === 't' && p.st === 'post')) continue; const d = hyp(p.x - z.x, p.z - z.z); if (d < bd) { bd = d; best = p; } } z.hunt = best ? best.id : null; z.hg = !best && G && hyp(G.x - z.x, G.z - z.z) < 9 ? 1 : 0; }
         const h = z.hunt != null ? S.people.find(p => p.id === z.hunt) : null;
-        if (h && h.wound <= 0 && !h.trip && hyp(h.x, h.z) >= Rr + 0.3) { const dx = h.x - z.x, dz = h.z - z.z, d = hyp(dx, dz) || 1; z.face = Math.atan2(dx, dz); if (t.greet && !z.grd && d < 2.6) { z.grd = 1; z.gr = 0.9; continue; } if (d > 1.0) { z.x += dx / d * spd * 1.1 * dt; z.z += dz / d * spd * 1.1 * dt; z.act = 0; } else { z.act = 1; z.bt -= dt; if (z.bt <= 0) { z.bt = t.small ? 1.1 : 1.6; hitP(z, h, t); } } continue; }
-        if (z.hg && G && S.guest === G) { const dx = G.x - z.x, dz = G.z - z.z, d = hyp(dx, dz) || 1; z.face = Math.atan2(dx, dz); if (d > 0.95) { z.x += dx / d * spd * dt; z.z += dz / d * spd * dt; z.act = 0; } else { z.act = 1; z.bt -= dt; if (z.bt <= 0) { z.bt = 1.6; G.hp -= t.small ? 5 : 12 + t.dmg * 2; G.hit = 0.15; S.ev.push({ t: 'bash', x: G.x, z: G.z }); if (G.hp <= 0) guestDie(S); } } continue; }      // гость, которого не впустили, так и стоит у ворот — мёртвые доберутся и до него
-        z.hunt = null; z.hg = 0; z.act = 0; const r = hyp(z.x, z.z) || 1; z.face = Math.atan2(-z.x, -z.z); if (r <= RA(S, ang(z.x, z.z)) + 0.75) { z.st = S.fence.patch > 0 ? 'tobreach' : 'attack'; z.bt = t.smash ? 3 : t.push ? 2 : 0; } else { z.x -= z.x / r * spd * dt; z.z -= z.z / r * spd * dt; } }
+        if (h && h.wound <= 0 && !h.trip && hyp(h.x, h.z) >= RA(S,ang(h.x,h.z)) + 0.15) { const dx = h.x - z.x, dz = h.z - z.z, d = hyp(dx, dz) || 1; z.face = Math.atan2(dx, dz); if (t.greet && !z.grd && d < 2.6) { z.grd = 1; z.gr = 0.9; continue; } if (d > 1.0) { moveZombie(S,z,h.x,h.z,spd*1.1,dt); z.act = 0; } else { swingHuman(S,z,h,t,dt); } continue; }
+        if (z.hg && G && S.guest === G) { const dx = G.x - z.x, dz = G.z - z.z, d = hyp(dx, dz) || 1; z.face = Math.atan2(dx, dz); if (d > 0.95) { moveZombie(S,z,G.x,G.z,spd,dt); z.act = 0; } else { z.act = 1; z.bt -= dt; if (z.bt <= 0) { z.bt = 1.6; G.hp -= t.small ? 5 : 12 + t.dmg * 2; G.hit = 0.15; S.ev.push({ t: 'bash', x: G.x, z: G.z }); if (G.hp <= 0) guestDie(S); } } continue; }      // гость, которого не впустили, так и стоит у ворот — мёртвые доберутся и до него
+        z.hunt = null; z.hg = 0; z.act = 0; const r = hyp(z.x, z.z) || 1; z.face = Math.atan2(-z.x, -z.z); if (r <= RA(S, ang(z.x, z.z)) + 0.75) { z.st = S.fence.patch > 0 ? 'tobreach' : 'attack'; z.bt = t.smash ? 3 : t.push ? 2 : 0; } else { if(!z.approach||z.approach.yard!==S.yard){const a=ang(z.x,z.z),rr=RA(S,a)+.71;z.approach={x:rr*Math.cos(a),z:rr*Math.sin(a),yard:S.yard};} moveZombie(S,z,z.approach.x,z.approach.z,spd,dt); } }
       else if (z.st === 'attack') { if (S.kennel && S.animals.dog) { const kk = Math.min(S.kennel, S.animals.dog, 3), rr = R(S) - 1.5; for (let i = 0; i < kk; i++) if (hyp(z.x - rr * Math.cos(KENA[i]), z.z - rr * Math.sin(KENA[i])) < 5.5) { dm *= 0.55; break; } }      // пёс из будки кидается на забор — мёртвые рядом ломают медленнее
         if (t.smash) { z.bt -= dt; z.wind = z.bt < 1.6 ? 1 : 0; if (z.bt <= 0) { z.bt = 4.5; S.fence.hp -= t.dmg * dm * 4.5; S.ev.push({ t: 'smash', x: z.x, z: z.z }); const tt = turNear(S, z); if (tt) { tt.hp -= t.dmg * dm * 3; if (tt.hp <= 0) turDown(S, tt, z.x, z.z); } } }      // двухэтажник: долгий замах — страшный удар
         else if (t.push) { z.bt -= dt; S.fence.hp -= t.dmg * dm * dt * 0.55; if (z.bt <= 0) { z.bt = 5; S.fence.hp -= t.dmg * dm * 2.2; S.ev.push({ t: 'bash', x: z.x, z: z.z, big: 1 }); } }      // тихогруз наваливается всем весом
@@ -3441,7 +3458,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
       else if (z.st === 'tobreach') { if (S.fence.patch <= 0) { z.st = 'attack'; continue; } const a = ang(z.x, z.z), d = adiff(a, S.fence.ba); if (Math.abs(d) < 0.09) { z.st = 'in'; continue; } const na = a + Math.sign(d) * Math.min(Math.abs(d), spd * 1.4 * dt / Rr), rr = RA(S, na) + 0.8, nx = rr * Math.cos(na), nz = rr * Math.sin(na); z.face = Math.atan2(nx - z.x, nz - z.z); z.x = nx; z.z = nz; }
       else if (z.st === 'in') { let best = null, bd = 1e9; for (const p of S.people) { if (p.st === 'post' || p.trip || hyp(p.x, p.z) > Rr + 0.5) continue; const d = hyp(p.x - z.x, p.z - z.z) + (p.wound > 0 ? 14 : p.st === 'sleep' ? 2.5 : 0); if (d < bd) { bd = d; best = p; } }
         const tx = best ? best.x : 0.5, tz = best ? best.z : 1, dx = tx - z.x, dz = tz - z.z, d = hyp(dx, dz) || 1; z.face = Math.atan2(dx, dz); z.bt -= dt; z.act = d <= 1.2 ? 1 : 0;
-        if (d > 0.9) { z.x += dx / d * spd * 1.2 * dt; z.z += dz / d * spd * 1.2 * dt; } else if (best && z.bt <= 0) { z.bt = t.small ? 1.4 : t.twin && !z.lame ? 1.6 : 2.4; S.ev.push({ t: 'bash', x: best.x, z: best.z }); if (best.wound > 0) { if (S.threat > 3 && !t.small && rnd(S) < 0.2) die(S, best); } else { if (best.st === 'sleep' || best.st === 'camp') best.st = 'idle'; if (t.small) { best.slow = 2.5; if (rnd(S) < 0.12 * (1 - armK(best.a))) wound(S, best, z); } else { wear(S, best, 'a', 4); if (rnd(S) < 0.4 * (1 - armK(best.a))) wound(S, best, z); } } }
+        if (d > .95) moveZombie(S,z,tx,tz,spd*1.2,dt); else if(best) swingHuman(S,z,best,t,dt);
         if (hyp(z.x, z.z) < 5 && !S.night.robbed && !t.small) { S.night.robbed = 1; S.res.food = Math.floor(S.res.food * 0.6); S.ev.push({ t: 'toast', text: 'Тварь во дворе: часть еды растоптана.' }); } } }
     if (S.zs.some(z => z.dead)) S.zs = S.zs.filter(z => !z.dead);
   }
@@ -3458,25 +3475,60 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     box(-Rr - 26, 9, 0.8, 0.8);                                                                                                          // водонапорная башня
     OBC = { R: Rr, L }; return L;
   }
+  /* v0.41: видимость между углами препятствий. Граф общий для двора,
+     маршрут особи пересчитывается лишь при смене цели или препятствий. Без прохода сквозь стены. */
+  const ZNAV = new WeakMap(), ZM = .34;
+  function zWorld(S, outside) {
+    const key=S.yard+':'+S.slots.map(q=>q&&q.built?q.type+q.tier:'-').join(',');let cache=ZNAV.get(S);
+    if(!cache||cache.key!==key){cache={key};ZNAV.set(S,cache);}const name=outside?'out':'in';if(cache[name])return cache[name];
+    const boxes=obst(S).slice();S.slots.forEach((q,i)=>{if(!q||!q.built||['park','pen','well'].includes(q.type))return;const p=slotInfo(i),ry=Math.atan2(-Math.cos(p.a),-Math.sin(p.a));boxes.push({x:p.x,z:p.z,hx:1.65,hz:1.28,c:Math.cos(ry),s:Math.sin(ry)});});
+    const fence=outside?fencePoly(S.yard).map(p=>{const r=hyp(p.x,p.z),k=(r+.42)/r;return{x:p.x*k,z:p.z*k};}):null;
+    const nav={key: key+name,boxes,fence,nodes:[],edges:null};cache[name]=nav;
+    for(const o of boxes)for(const sx of [-1,1])for(const sz of [-1,1]){const x=sx*(o.hx+ZM+.09),z=sz*(o.hz+ZM+.09),p={x:o.x+x*o.c+z*o.s,z:o.z-x*o.s+z*o.c};if(zFree(nav,p))nav.nodes.push(p);}
+    if(outside) for(const p of fencePoly(S.yard)){const r=hyp(p.x,p.z),k=(r+1)/r,q={x:p.x*k,z:p.z*k};if(zFree(nav,q))nav.nodes.push(q);}
+    return nav;
+  }
+  function zInside(poly,p){let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)hit=!hit;}return hit;}
+  function zFree(nav,p){if(nav.fence&&zInside(nav.fence,p))return false;return !nav.boxes.some(o=>{const x=p.x-o.x,z=p.z-o.z;return Math.abs(x*o.c-z*o.s)<o.hx+ZM&&Math.abs(x*o.s+z*o.c)<o.hz+ZM;});}
+  function zClear(nav,a,b){
+    if(nav.fence){if(zInside(nav.fence,a)||zInside(nav.fence,b))return false;
+      const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
+      for(let i=0;i<nav.fence.length;i++){const p=nav.fence[i],q=nav.fence[(i+1)%nav.fence.length];if(cross(a,b,p)*cross(a,b,q)<-1e-8&&cross(p,q,a)*cross(p,q,b)<-1e-8)return false;}}
+    for(const o of nav.boxes){const ax=(a.x-o.x)*o.c-(a.z-o.z)*o.s,az=(a.x-o.x)*o.s+(a.z-o.z)*o.c,dx=(b.x-a.x)*o.c-(b.z-a.z)*o.s,dz=(b.x-a.x)*o.s+(b.z-a.z)*o.c;
+      let lo=0,hi=1;for(const [v,d,e] of [[ax,dx,o.hx+ZM],[az,dz,o.hz+ZM]]){if(Math.abs(d)<1e-9){if(Math.abs(v)>=e){hi=-1;break;}}else{let t0=(-e-v)/d,t1=(e-v)/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);}}
+      if(lo<hi-1e-7&&hi>0&&lo<1)return false;
+    }return true;
+  }
+  function zLineClear(S,a,b,outside){return zClear(zWorld(S,outside),a,b);}
+  function zRoute(nav,a,b){
+    if(!nav.edges){nav.edges=nav.nodes.map(()=>[]);for(let i=0;i<nav.nodes.length;i++)for(let j=0;j<i;j++)if(zClear(nav,nav.nodes[i],nav.nodes[j])){const d=hyp(nav.nodes[i].x-nav.nodes[j].x,nav.nodes[i].z-nav.nodes[j].z);nav.edges[i].push([j,d]);nav.edges[j].push([i,d]);}}
+    const N=nav.nodes.length,dist=Array(N).fill(Infinity),prev=Array(N).fill(-1),used=new Set();let end=-1,best=Infinity;
+    for(let i=0;i<N;i++)if(zClear(nav,a,nav.nodes[i]))dist[i]=hyp(a.x-nav.nodes[i].x,a.z-nav.nodes[i].z);
+    for(let k=0;k<N;k++){let i=-1;for(let j=0;j<N;j++)if(!used.has(j)&&(i<0||dist[j]<dist[i]))i=j;if(i<0||!Number.isFinite(dist[i])||dist[i]>=best)break;used.add(i);
+      const p=nav.nodes[i],d=dist[i]+hyp(b.x-p.x,b.z-p.z);if(d<best&&zClear(nav,p,b)){best=d;end=i;}
+      for(const [j,len]of nav.edges[i])if(dist[i]+len<dist[j]){dist[j]=dist[i]+len;prev[j]=i;}}
+    if(end<0)return [];const points=[b];for(let i=end;i>=0;i=prev[i])points.unshift(nav.nodes[i]);return points;
+  }
+  function moveZombie(S,z,tx,tz,spd,dt){
+    const nav=zWorld(S,z.st!=='in'),goal={x:tx,z:tz};let dest=goal;
+    // Человек может находиться внутри дома: идём к доступному краю, не в стену.
+    for(const o of nav.boxes){let x=(dest.x-o.x)*o.c-(dest.z-o.z)*o.s,q=(dest.x-o.x)*o.s+(dest.z-o.z)*o.c;const ex=o.hx+ZM+.06,ez=o.hz+ZM+.06;if(Math.abs(x)<ex&&Math.abs(q)<ez){if(ex-Math.abs(x)<ez-Math.abs(q))x=Math.sign(x||1)*ex;else q=Math.sign(q||1)*ez;dest={x:o.x+x*o.c+q*o.s,z:o.z-x*o.s+q*o.c};}}
+    if(zClear(nav,z,dest)){z.nav=null;}else{
+      if(!z.nav||z.nav.key!==nav.key||hyp(z.nav.x-dest.x,z.nav.z-dest.z)>1||z.nav.i>=z.nav.points.length){z.nav={key:nav.key,x:dest.x,z:dest.z,points:zRoute(nav,z,dest),i:0};}
+      if(!z.nav.points.length){z.act=0;return;}dest=z.nav.points[z.nav.i];
+    }
+    const d=hyp(dest.x-z.x,dest.z-z.z),v=Math.min(d,spd*dt*(pipeAt(S,z.x,z.z)>0?.5:1));if(d>1e-6){z.face=Math.atan2(dest.x-z.x,dest.z-z.z);z.x+=(dest.x-z.x)/d*v;z.z+=(dest.z-z.z)/d*v;}if(z.nav&&d<=v+.02)z.nav.i++;
+  }
   const PIPE = S => ({ x: -6, z: R(S) + 19, c: Math.cos(0.06), s: Math.sin(0.06), hl: 23, arch: [7.6, 10.8] });
   function pipeAt(S, x, z) { const P = PIPE(S), dx = x - P.x, dz = z - P.z, lx = dx * P.c - dz * P.s, lz = dx * P.s + dz * P.c; if (Math.abs(lx) > P.hl || (lx > P.arch[0] && lx < P.arch[1])) return 0; const a = Math.abs(lz); return a < 0.62 ? 1 - a / 0.62 : 0; }
-  function collideZ(S, dt) {
-    const Rr = R(S), L = obst(S), m = 0.32;
-    for (const z of S.zs) { if (z.dead) continue; const out = (z.st === 'walk' || z.st === 'leave') && hyp(z.x, z.z) > Rr + 1.2;
-      if (out && z.px != null) { let vx = z.x - z.px, vz = z.z - z.pz; const vl = hyp(vx, vz);
-        // теплотрасса: перелезают медленно
-        const cl = pipeAt(S, z.x, z.z); if (cl > 0) { z.x = z.px + vx * 0.5; z.z = z.pz + vz * 0.5; } z.climb = cl;
-        // застрял между двумя препятствиями: сначала пробует другую сторону, потом протискивается
-        z.ct = (z.ct || 0) + dt; if (z.ct > 2) { const r = hyp(z.x, z.z); if (z.cr != null && z.cr - r < 0.4 && z.sl) { z.stk = (z.stk || 0) + 1; z.ss = -(z.ss || 1); } else z.stk = 0; z.cr = r; z.ct = 0; z.sl = 0; }
-        if (vl > 1e-5 && !(z.stk >= 3)) for (let k = 0; k < L.length; k++) { const o = L[k], dx = z.x - o.x, dz = z.z - o.z; if (dx * dx + dz * dz > o.r * o.r) continue; let lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; const ex = o.hx + m - Math.abs(lx), ez = o.hz + m - Math.abs(lz); if (ex <= 0 || ez <= 0) continue;
-          // упёрся: выталкиваем к ближней грани и ведём вдоль неё — в сторону, куда шёл; в лоб — к ближнему углу; сторону помнит, пока не обойдёт
-          const wx = o.c, wz = -o.s, ux = o.s, uz = o.c; let tx, tz, sg;
-          if (ex < ez) { lx = Math.sign(lx || 1) * (o.hx + m); const d = vx * ux + vz * uz; sg = z.so === k ? z.ss : Math.abs(d) > vl * 0.25 ? Math.sign(d) : Math.sign(lz || ((z.id % 2) - 0.5)); tx = ux * sg; tz = uz * sg; }
-          else { lz = Math.sign(lz || 1) * (o.hz + m); const d = vx * wx + vz * wz; sg = z.so === k ? z.ss : Math.abs(d) > vl * 0.25 ? Math.sign(d) : Math.sign(lx || ((z.id % 2) - 0.5)); tx = wx * sg; tz = wz * sg; }
-          z.so = k; z.ss = sg; z.sl = 1; z.x = o.x + lx * wx + lz * ux + tx * vl * 0.9; z.z = o.z + lx * wz + lz * uz + tz * vl * 0.9; z.face = Math.atan2(tx, tz); }
-        if (z.stk >= 3 && z.ct > 1.8) z.stk = 0;
-      } else if (!out) z.climb = 0;
-      z.px = z.x; z.pz = z.z; }
+  function collideZ(S, dt) {                    // страховка для старых сохранений и особых видов
+    for(const z of S.zs){if(z.dead)continue;const nav=zWorld(S,z.st!=='in');
+      const containing=nav.boxes.filter(o=>{const dx=z.x-o.x,dz=z.z-o.z;return Math.abs(dx*o.c-dz*o.s)<o.hx+ZM&&Math.abs(dx*o.s+dz*o.c)<o.hz+ZM;});
+      if(containing.length){const candidates=nav.nodes.slice();for(const o of containing){const dx=z.x-o.x,dz=z.z-o.z,x=dx*o.c-dz*o.s,q=dx*o.s+dz*o.c;for(const [xx,zz]of [[o.hx+ZM+.02,q],[-o.hx-ZM-.02,q],[x,o.hz+ZM+.02],[x,-o.hz-ZM-.02]]){const p={x:o.x+xx*o.c+zz*o.s,z:o.z-xx*o.s+zz*o.c};if(zFree(nav,p))candidates.push(p);}}
+        let best=null,bd=Infinity;for(const p of candidates){const d=hyp(p.x-z.x,p.z-z.z);if(d<bd){bd=d;best=p;}}if(best){z.x=best.x;z.z=best.z;z.nav=null;}
+      }
+      z.climb=pipeAt(S,z.x,z.z);z.px=z.x;z.pz=z.z;
+    }
   }
   function tickShots(S, dt) {
     if (!S.zs.length) return; const fast = (S.alarm.t > 0 ? 2 : 1) * (S.watch && S.watch.k === 'tea' && S.watch.d === S.day && isNight(S) ? 1.12 : 1), HEAVY = { f: 0.55, t: 0.3, d: 0.4, e: 0.45, P: 0.12, R: 0.12 }, mute = S.alarm.t <= 0 && zNow(S, 'R', 'stand'), fold = zNow(S, 'P', 'stand');
@@ -3528,7 +3580,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     if (g.trait === 'hunted') { p.trait = 'ok'; later(S, 'pack', S.clock < DAY - 80 ? 0 : 1, S.clock < DAY - 80 ? S.clock + 30 + rnd(S) * 20 : 40, { kk: 0.5, name: g.name, f: g.f, why: 'in' }); }
     if (liar) later(S, 'liar', 1, 30, { pid: p.id });
     if (g.trait !== 'ok' && g.trait !== 'hunted') p.tell = { tl: (g.tl || []).filter(i => g.asked[i]).map(i => g.qa[i]), miss: (g.tl || []).filter(i => !g.asked[i]), obs: g.ot ? g.obs : null, asked: g.asked.filter(Boolean).length };      // v0.29: что выдавало чужака у ворот
-    for (const k of ['w', 'a']) equipBest(S, p, k); S.guest = null; S.guestT = 85 + rnd(S) * 60; return null;
+    for (const k of ['w', 'a']) equipBest(S, p, k); go(S, p, spot(p), 'toHub'); S.guest = null; S.guestT = 85 + rnd(S) * 60; return null;
   }
   function refuse(S, why) { if (!S.guest) return; const g = S.guest; if (g.mimic) { S.ev.push({ t: 'left', name: g.name, f: g.f, why: 'refuse', mimic: 1 }); if (isNight(S)) { const z = spawn(S, 'q', ZT.q.hp * hpScale(S.threat), 0); z.x = g.x + 1; z.z = g.z; } else later(S, 'zed', 0, DAY + 10 + rnd(S) * 30, { name: g.name, f: g.f, mimic: 1 }); S.guest = null; S.guestT = 70 + rnd(S) * 50; return; }
     S.ev.push({ t: 'left', name: g.name, f: g.f, why: why || 'refuse' }); if (why !== 'tired') moodFx(S, 'refuse'); if (g.look !== MISH_LOOK) fate(S, g); S.guest = null; S.guestT = 70 + rnd(S) * 50; }
@@ -4068,7 +4120,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   function tickLure(S, z, dt, spd, hitP) {                           // Кормильник идёт к воротам и ждёт с чашкой; кто подойдёт — того схватит
     if (z.st === 'in') return false; const Rr = R(S); z.act = 0; let best = null, bd = 2.1;
     for (const p of S.people) { if (p.wound > 0 || p.trip || hyp(p.x, p.z) < Rr + 0.3) continue; const d = hyp(p.x - z.x, p.z - z.z); if (d < bd) { bd = d; best = p; } }
-    if (best) { z.face = Math.atan2(best.x - z.x, best.z - z.z); z.act = 1; z.bt -= dt; if (z.bt <= 0) { z.bt = 1.6; hitP(z, best, ZT.o); } return true; }
+    if (best) { z.face = Math.atan2(best.x - z.x, best.z - z.z); z.act = 1; hitP(z, best, ZT.o); return true; }
     const G = S.guest && !S.guest.mimic ? S.guest : null; if (G && hyp(G.x - z.x, G.z - z.z) < 2.1) { z.face = Math.atan2(G.x - z.x, G.z - z.z); z.act = 1; z.bt -= dt; if (z.bt <= 0) { z.bt = 1.6; G.hp -= 22; G.hit = 0.15; S.ev.push({ t: 'bash', x: G.x, z: G.z }); if (G.hp <= 0) guestDie(S); } return true; }
     const ta = ((z.id % 3) - 1) * 0.07, r = hyp(z.x, z.z) || 1, a = ang(z.x, z.z), da = adiff(a, ta);
     if (Math.abs(da) > 0.05 || r > Rr + 2.6) { z.st = 'walk'; const nr = Math.max(Rr + 2.4, r - spd * dt), na = a + Math.sign(da) * Math.min(Math.abs(da), spd * dt / nr), nx = nr * Math.cos(na), nz = nr * Math.sin(na); z.face = Math.atan2(nx - z.x, nz - z.z); z.x = nx; z.z = nz; return true; }
@@ -4455,13 +4507,20 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     { vec4 w0 = modelMatrix * vec4(transformed, 1.0); float ph = w0.x * 0.31 + w0.z * 0.23;
       float gs = uWind.z * (0.45 + 0.55 * sin(uT * 1.1 + ph * 0.5)) + (0.1 + uWind.z * 0.5) * 0.3 * sin(uT * 3.3 + ph * 2.1);
       transformed.xz += uWind.xy * (aw.x * gs); vK = aw; vU = auv; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * normal); }`;
-  const FSH = `uniform float uT, uWet, uSnow, uCloud, uPx, uYard; uniform vec3 uWind; varying vec3 vW; varying vec3 vN; varying vec2 vK; varying vec4 vU;
+  let detailTex = null;
+  WU.uDetail = { value: null }; WU.uDetailReady = { value: 0 };
+  function loadDetails(base) { return new Promise(resolve => new THREE.TextureLoader().load(base + 'detail041.webp', t => { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; detailTex = t; WU.uDetail.value = t; WU.uDetailReady.value = 1; resolve(true); }, undefined, () => { console.warn('Не загрузился атлас detail041.webp: однотонный резерв.'); resolve(false); })); }
+  const FSH = `uniform float uT, uWet, uSnow, uCloud, uPx, uYard, uDetailReady; uniform sampler2D uDetail; uniform vec3 uWind; varying vec3 vW; varying vec3 vN; varying vec2 vK; varying vec4 vU;
+    vec3 detailTile(float i, vec2 uv){ vec2 cell = vec2(mod(i,4.),3.-floor(i/4.)); return texture2D(uDetail,(cell + clamp(uv,vec2(.006),vec2(.994)))/4.).rgb; }
     float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
     vec3 dvorTex(vec3 c){
       vec3 P = vW, N = normalize(vN); float kd = floor(vK.y + 0.02), amt = clamp((vK.y - kd) / 0.9, 0., 1.), up = N.y, wall = 1. - smoothstep(0.35, 0.7, abs(up));
       float tu = dot(P.xz, vec2(-N.z, N.x)), n1 = vn(P.xz * 0.8 + P.y * 0.31), n2 = vn(vec2(tu * 1.9, P.y * 0.45) + 3.7), n3 = vn(P.xz * 3.1 + P.y * 2.3 + 1.3);
       float lw = max(uPx * 1.05, 0.045), fine = 1. - smoothstep(0.09, 0.14, uPx); vec2 q = vU.xy, sz = vU.zw; float has = step(0.001, sz.x);
+      if(uDetailReady > .5 && kd >= 20. && kd < 36.) c = detailTile(kd-20.,q/max(sz,vec2(.001))) * (.8 + .2*c);
+      if(uDetailReady > .5 && kd == 5.) { vec3 t=detailTile(1.,fract(q/vec2(2.8,1.4))); float l=dot(t,vec3(.3,.59,.11)); c *= .7 + .65*l; c=mix(c,t*.65,amt*step(t.b*1.8,t.r)*.24); }
+      if(uDetailReady > .5 && kd == 6. && amt > .5) c = mix(c,detailTile(2.,q/max(sz,vec2(.001))),.58);
       vec3 rustC = vec3(0.41, 0.24, 0.16) * (0.75 + 0.5 * n3);
       if (kd != 6. && kd != 11.) { c *= mix(1., mix(0.76, 1., smoothstep(0., 1.2, P.y)) * (0.92 + 0.16 * n2), wall); c *= mix(0.95 + 0.1 * n1, 1., wall); }
       if (kd == 1.) {                                                                              // доски: шов, волокна, редкий сучок
@@ -4504,7 +4563,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   function inject(mat, frag) {
     mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, WU); sh.vertexShader = VSH + sh.vertexShader.replace('#include <begin_vertex>', VSW);
       if (frag) sh.fragmentShader = FSH + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = dvorTex(diffuseColor.rgb);'); };
-    mat.customProgramCacheKey = () => 'dvor' + (frag ? 1 : 0); return mat; }
+    mat.customProgramCacheKey = () => 'dvor041' + (frag ? 1 : 0); return mat; }
 
   /* ---- погода на экране: дождь линиями, снег и листья точками, туман и молния — в финальном шейдере ---- */
   const WX = { k: '', wind: 0.3, ax: 0.7, az: -0.7, rain: 0, snow: 0, leaf: 0, fog: 0, dim: 0, cloud: 0, wet: 0, cover: 0, bolt: 0, boltT: 8 }, WXT = { rain: 0, snow: 0, leaf: 0, fog: 0, dim: 0, cloud: 0, wet: 0, cover: 0, wind: 0.3, a: -0.785 };
@@ -4689,6 +4748,56 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
 /* --- world.js --- */
   /* ================= v0.9: узнаваемый мир вокруг двора — «копейка», «буханка», ЗИЛ, «Урал», ПАЗ, хрущёвка, гаражи, площадка ================= */
   const lbox = (b, P, ry) => (lx, y, lz, w, h, d, col, o) => { const [px, pz] = P(lx, lz); return b.box(px, y, pz, w, h, d, col, ry, o); };
+  /* v0.41: один атлас на общем материале; ячейка — в существующем kind.
+     Наклейки и заплаты сливаются с остальной геометрией. */
+  function detailQuad(b, V, tile, a, c, d, e, tint) { const k = b.kind; b.kind = 20 + tile; b.quad(V(...a), V(...c), V(...d), V(...e), C(tint || '#d8d0bd')); b.kind = k; }
+  function detailTop(b, P, tile, x, y, z, w, d, tint) { const V = VV(P); detailQuad(b, V, tile, [x-w/2,y,z+d/2], [x+w/2,y,z+d/2], [x+w/2,y,z-d/2], [x-w/2,y,z-d/2], tint); }
+  function junkHeap(b, x, z, n, i) {                         // с уменьшением запаса предметы исчезают
+    const P = L(x, z, i * .63), bx = lbox(b, P, i * .63), k = b.kind;
+    bx(0,0,0,1.8,.12,1.6,'#49463d',{top:.8});
+    b.kind=30; bx(-.48,.1,.12,.7,.36,.72,'#53504a',{top:.72});
+    b.kind=29; bx(.25,.1,-.42,1.45,.09,.22,'#9a8766'); bx(-.1,.2,.35,1.7,.08,.19,'#9a8766');
+    if(n>1){ b.kind=28; const q=P(.62,-.22); b.cyl(q[0],.1,q[1],.29,.83,'#bda78c',8,.26); for(const yy of [.25,.75]){b.kind=0;b.cyl(q[0],yy,q[1],.305,.04,'#443e36',8);} }
+    if(n>2){ const q=P(-.68,.5); b.kind=30;b.cyl(q[0],.1,q[1],.37,.22,'#6d6960',10);b.cyl(q[0],.32,q[1],.35,.22,'#6d6960',10);b.kind=0;b.cyl(q[0],.541,q[1],.19,.005,'#242323',10); }
+    if(n>3 && i%3===0){ b.kind=31; bx(-.35,.13,-.25,.62,1.35,.64,'#d3cbb7'); b.kind=0;bx(-.35,1.05,.083,.56,.035,.025,'#514b40');bx(-.13,.61,.1,.035,.3,.055,'#34322e'); }
+    if(n>3 && i%3!==0){ b.kind=28;bx(-.2,.18,-.2,.85,.48,.8,'#8d7561',{top:.6});b.kind=0;bx(-.16,.65,-.2,.15,.16,.12,'#3b3731'); }
+    if(n>4){ b.kind=28;bx(.1,.5,.26,1.0,.07,.78,'#a79b86');detailTop(b,P,8,.1,.575,.26,1,.78); }
+    if(n>5){ b.kind=29;bx(.1,.62,-.2,.22,.1,1.55,'#ad9977');bx(-.22,.73,.1,1.35,.08,.18,'#9b8665'); }
+    for(let j=0;j<Math.min(6,n);j++){const q=P(Math.sin(j*7+i)*.95,Math.cos(j*5+i)*.85);b.kind=0;b.box(q[0],.03,q[1],.15+(j%2)*.12,.1,.17,['#b0a589','#697055','#706154'][j%3],j,{top:.6});}
+    b.kind=k;
+  }
+  function carDetail(b, V, bx, hw, front, back, glassZ, glassY, wr, taxi) {
+    const k=b.kind; b.kind=0;
+    // Утопленный номер, решётка, зеркала, ручки, дворники и заломы кузова.
+    bx(0,.38,front+.08,.6,.17,.045,'#302e2b');
+    detailQuad(b,V,14,[-.28,.39,front+.108],[.28,.39,front+.108],[.28,.53,front+.108],[-.28,.53,front+.108]);
+    detailQuad(b,V,4,[-.38,.57,front+.035],[.38,.57,front+.035],[.38,.75,front+.035],[-.38,.75,front+.035]);
+    bx(0,.33,back-.07,hw*2+.04,.1,.1,'#676962');
+    for(const sd of [-1,1]) { bx(sd*(hw+.12),glassY-.08,glassZ-.18,.2,.12,.17,'#565c58');
+      bx(sd*(hw+.02),.77,back+(front-back)*.48,.025,.045,.23,'#b5b5a7');
+      b.beam(V(sd*hw,.55,back+.45),V(sd*(hw-.09),.73,back+.78),.035,'#403a32');
+      b.beam(V(sd*.12,glassY,glassZ+.028),V(sd*.51,glassY+.18,glassZ-.10),.025,'#1e2424');
+      if(taxi) { const xx=sd*(hw+.027),a=[xx,.62,-.65],c=[xx,.62,.4],d=[xx,.78,.4],e=[xx,.78,-.65]; if(sd>0)detailQuad(b,V,15,c,a,e,d);else detailQuad(b,V,15,a,c,d,e); }
+      if(wr) for(let j=0;j<2;j++) {const zz=back+.6+j*(front-back)*.4; b.beam(V(sd*(hw+.016),.36,zz),V(sd*(hw+.02),.5,zz+.35),.04,'#6a4938');}
+    }
+    b.kind=k;
+  }
+  function wornRoof(b,P,bx,w,d,y,sd,big) {
+    const k=b.kind;
+    for(let x=-w/2+.1;x<w/2-.1;x+=1.45) for(let z=-d/2+.1;z<d/2-.1;z+=1.9) {
+      const ww=Math.min(1.43,w/2-.1-x),dd=Math.min(1.88,d/2-.1-z);
+      detailTop(b,P,0,x+ww/2,y+.012,z+dd/2,ww,dd);
+    }
+    for(let j=0;j<(big?6:3);j++){const x=(hsh(sd,j,2,1)-.5)*(w-1),z=(hsh(sd,j,3,1)-.5)*(d-1);
+      detailTop(b,P,j%3===0?13:j%3===1?12:0,x,y+.025,z,.55+j%2*.3,.55+j%3*.2);
+      if(j%3===1){b.kind=0;bx(x,y+.04,z,.18,.055,.09,'#8d743d');}
+    }
+    b.kind=0; for(const x of [-w/2+.06,w/2-.06]) { bx(x,y-.06,0,.09,.12,d,'#615c4e'); const q=P(x,d/2-.16);b.cyl(q[0],0,q[1],.055,y,'#565a54',6); }
+    if(big){ bx(-w*.2,y,-.55,1.5,1.1,1.55,'#74756b');detailTop(b,P,0,-w*.2,y+1.112,-.55,1.65,1.7);bx(-w*.2+.76,y+.08,-.55,.035,.86,.63,'#353a37');
+      for(let j=0;j<Math.max(2,Math.floor(w/5));j++){const x=-w/2+2+j*4.7;bx(x,y,1,.6,.68,.6,'#85857a');bx(x,y+.68,1,.8,.08,.8,'#55574f');bx(x,y+.56,1.31,.38,.08,.035,'#292d2c');}
+    }
+    b.kind=k;
+  }
   const KD = (k, amt) => k + Math.min(1, Math.max(0, amt || 0)) * 0.9;                                                         // фактура + степень износа (ржавчина, битое стекло)
   const cc = v => typeof v === 'string' ? C(v) : v;
   /* клин: низ и верх — прямоугольники [z0, z1, полуширина]; цвета граней: f перед, k зад, s бока, t верх */
@@ -4709,6 +4818,10 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
       b.quad(pt(x0, a0, r), pt(x1, a0, r), pt(x1, a1, r), pt(x0, a1, r), tc.clone().multiplyScalar(0.8 + 0.5 * Math.max(0, Math.sin((a0 + a1) / 2))));
       if (both || lx >= 0) { b.tri(V(x1, cy, lz), pt(x1, a1, r), pt(x1, a0, r), tc); b.tri(V(x1 + 0.012, cy, lz), pt(x1 + 0.012, a1, r * 0.5), pt(x1 + 0.012, a0, r * 0.5), hc); }
       if (both || lx < 0) { b.tri(V(x0, cy, lz), pt(x0, a0, r), pt(x0, a1, r), tc); b.tri(V(x0 - 0.012, cy, lz), pt(x0 - 0.012, a0, r * 0.5), pt(x0 - 0.012, a1, r * 0.5), hc); } }
+    b.kind = 0;
+    for(const sd of [-1,1]) { if(!both && Math.sign(lx)!==sd)continue;const xx=sd<0?x0-.016:x1+.016,e=r*.045;
+      for(let i=0;i<4;i++){const a=i*TAU/4,yy=cy+Math.sin(a)*r*.29,zz=lz+Math.cos(a)*r*.29,vs=[V(xx,yy-e,zz-e),V(xx,yy+e,zz-e),V(xx,yy+e,zz+e),V(xx,yy-e,zz+e)];if(sd<0)vs.reverse();b.quad(...vs,C('#363938'));}
+    }
     b.kind = k0; }
   const CARC = ['#b9b4a2', '#8e3f34', '#5d7a8c', '#b08f3c', '#6f7d5a', '#c9c7bb', '#7a4a3c', '#c97f2e'];                         // «сафари», «рубин», «адриатика», охра, зелёный, белый, коричневый, оранжевый
   const veh0 = (b, g, x, z, ry, o) => { o = o || {}; const k = o.k || 1, P = L(x, z, ry), V0 = VV(P), V = (lx, ly, lz) => V0(lx * k, ly * k, lz * k), wr = !!o.wreck;
@@ -4741,6 +4854,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     if (o.taxi) { bx(0, 1.37, gm, 0.34, 0.12, 0.16, '#d49a2a'); for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) sideP(b, V, 0.54, 0.84, [zb, zf, hw], [zb + 0.04, zf - 0.08, hw - 0.05], sd, 0.3 + i * 0.08, 0.34 + i * 0.08, 0.55 + (i % 2) * 0.16, 0.71 + (i % 2) * 0.16, '#1e2126'); }
     if (o.rack) { bx(0, 1.4, gm, 1.16, 0.05, gt[1] - gt[0] + 0.1, '#3a3d42'); bx(-0.18, 1.45, gm + 0.12, 0.6, 0.3, 0.62, '#7a6a48', { var: 0.12 }); bx(0.3, 1.45, gm - 0.22, 0.44, 0.24, 0.5, '#5f6a54'); bx(0.34, 1.45, gm + 0.3, 0.2, 0.3, 0.14, '#9a3a30'); }
     if (o.hood) { const h = hw - 0.12, a = V(-h, 0.86, zf - 1.2), c = V(h, 0.86, zf - 1.2), d = V(h, 1.52, zf - 0.6), e = V(-h, 1.52, zf - 0.6); b.kind = kp; b.quad(a, c, d, e, dk); b.quad(c, a, e, d, col); b.kind = 0; bx(0, 0.84, zf - 0.66, 1.2, 0.03, 0.9, '#1b1c1f'); }
+    carDetail(b,V,bx,hw,zf,zb,gb[1],.89,wr,o.taxi);
     b.kind = k0; }
   /* УАЗ-452 «буханка»; amb — «скорая» */
   function buhanka(b, g, x, z, ry, o) { const { k, P, V, wr, kp, gl, kg, bx, lamp } = veh0(b, g, x, z, ry, o); o = o || {}; const col = C(o.col || (o.amb ? '#c2c0b4' : '#6f7a62')), lt = col.clone().multiplyScalar(1.1), k0 = b.kind;
@@ -4751,6 +4865,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     if (o.amb) { for (const sd of [-1, 1]) { sideP(b, V, 0.5, 1.25, lb, l2, sd, 0.03, 0.97, 0.8, 0.94, '#9a3328'); sideP(b, V, 0.5, 1.25, lb, l2, sd, 0.4, 0.47, 0.2, 0.7, '#9a3328'); sideP(b, V, 0.5, 1.25, lb, l2, sd, 0.34, 0.53, 0.36, 0.54, '#9a3328'); } }
     b.kind = 0; bx(0, 0.54, 2.02, 1.86, 0.12, 0.12, '#c2c0b4'); bx(0, 0.96, 1.99, 0.5, 0.14, 0.04, '#1e2126'); for (const sx of [-1, 1]) { lamp(sx * 0.56, 0.9, 1.98, 0.24, 0.24, 0.05); bx(sx * 0.74, 0.8, -2.01, 0.14, 0.2, 0.04, wr ? '#5a2a24' : '#a8362c'); }
     if (o.hood) { b.kind = kp; const [px, pz] = P(1.02 * k, 0.9 * k); b.box(px, 0.55 * k, pz, 0.06 * k, 1.3 * k, 0.9 * k, col, ry + 0.5); }          // распахнутая дверь
+    carDetail(b,V,bx,.9,2.0,-2,1.95,1.29,wr,false); if(o.amb){bx(-.42,2.08,.3,.2,.15,.2,'#486b7a');bx(.42,2.08,.3,.2,.15,.2,'#8c372e');}
     b.kind = k0; }
   /* ЗИЛ-130: синяя кабина, белая «морда», дощатый кузов */
   const ZGRN = ['#5f6f5a', '#566552', '#68785f', '#4f5c4a', '#6a705a'];
@@ -4766,6 +4881,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     if (o.cargo) { bx(-0.4, 1.08, -0.9, 0.9, 0.7, 0.9, '#7a5c3a', { var: 0.1 }); bx(0.5, 1.08, -1.9, 0.8, 0.5, 1.0, '#6a705a'); const [qx, qz] = P(0.55 * k, -0.75 * k); b.cyl(qx, 1.08 * k, qz, 0.3 * k, 0.8 * k, '#4f5a66', 8); bx(-0.4, 1.08, -2.4, 0.8, 0.34, 0.9, '#8a8458'); }
     else { bx(0.3, 1.08, -1.2, 0.9, 0.12, 1.3, '#5a4a40', { var: 0.2 }); bx(-0.5, 1.08, -2.3, 0.5, 0.3, 0.5, '#6c727a'); }
     if (o.hood) { const a = V(-0.62, 1.52, 1.25), c = V(0.62, 1.52, 1.25), d = V(0.62, 2.25, 1.75), e = V(-0.62, 2.25, 1.75); b.kind = kp; b.quad(a, c, d, e, dk); b.quad(c, a, e, d, col); }
+    carDetail(b,V,bx,1,2.44,-3.12,1.18,1.5,wr,false);
     b.kind = k0; }
   /* «Урал» с коляской */
   function ural(b, g, x, z, ry, o) { const { k, P, V, wr, kp, gl, bx, lamp } = veh0(b, g, x, z, ry, o); o = o || {}; const col = C(o.col || '#4a5a44'), k0 = b.kind, Vs = (lx, ly, lz) => V(lx - 0.8, ly, lz);
@@ -4781,6 +4897,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     for (const sd of [-1, 1]) { b.kind = kp; sideP(b, V, 0.5, 1.42, lb, l2, sd, 0.02, 0.98, 0.74, 0.88, '#7a3a30'); for (let i = 0; i < 6; i++) { b.kind = KD(6, wr ? (hsh(x, i, z, sd) < 0.5 ? 0.85 : 0.2) : 0); sideP(b, V, 1.42, 2.12, l2, wt, sd, 0.06 + i * 0.15, 0.18 + i * 0.15, 0.12, 0.88, gl); } b.kind = kg; for (let i = 0; i < 4; i++) sideP(b, V, 2.12, 2.46, wt, rt, sd, 0.14 + i * 0.2, 0.25 + i * 0.2, 0.25, 0.72, gl); }
     b.kind = kp; endP(b, V, 1.42, 2.12, l2, wt, true, 0.47, 0.53, 0, 1, wh, 0.02); b.kind = kg; endP(b, V, 1.42, 2.12, l2, wt, false, 0.2, 0.8, 0.2, 0.85, gl);
     b.kind = 0; sideP(b, V, 0.5, 1.42, lb, l2, 1, 0.8, 0.93, 0.02, 1, '#3a3328', 0.02); bx(0, 0.52, 3.36, 2.3, 0.14, 0.14, '#3a3d42'); bx(0, 0.8, 3.3, 0.7, 0.26, 0.04, '#1e2126'); for (const sx of [-1, 1]) lamp(sx * 0.72, 0.84, 3.3, 0.22, 0.22, 0.05); bx(0, 1.96, 3.14, 0.9, 0.14, 0.04, '#d8d2b8');
+    carDetail(b,V,bx,1.15,3.3,-3.3,3.18,1.46,wr,false); detailQuad(b,V,5,[-.36,1.96,3.17],[.36,1.96,3.17],[.36,2.1,3.17],[-.36,2.1,3.17]); bx(1.18,.55,2.3,.28,.1,.64,'#5c584b');
     b.kind = k0; }
 
   /* ---- хрущёвка: панели со швами, окна, балконы, подъезды с козырьками, газовая труба ---- */
@@ -4792,6 +4909,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     b.kind = 0; b.quad(V(x0, 0, hD), V(-x0, 0, hD), V(-x0, PL, hD), V(x0, PL, hD), plc); b.quad(V(W / 2, 0, hD), V(W / 2, 0, -hD), V(W / 2, PL, -hD), V(W / 2, PL, hD), plc.clone().multiplyScalar(0.93)); b.quad(V(-W / 2, 0, -hD), V(-W / 2, 0, hD), V(-W / 2, PL, hD), V(-W / 2, PL, -hD), plc);
     b.quad(V(W / 2, 0, -hD), V(-W / 2, 0, -hD), V(-W / 2, Ht, -hD), V(W / 2, Ht, -hD), C('#7f827d')); b.quad(V(-W / 2, Ht, hD), V(W / 2, Ht, hD), V(W / 2, Ht, -hD), V(-W / 2, Ht, -hD), C('#34363a'));
     bx(0, Ht, hD - 0.08, W + 0.1, 0.3, 0.16, '#77797a'); bx(0, Ht, -hD + 0.08, W + 0.1, 0.3, 0.16, '#77797a'); bx(W / 2 - 0.08, Ht, 0, 0.16, 0.3, D, '#77797a'); bx(-W / 2 + 0.08, Ht, 0, 0.16, 0.3, D, '#77797a');
+    wornRoof(b,P,bx,W,D,Ht,sd,true);
     const win = (cx, y, w, h, seed) => { const hh = hsh(sd, seed, cx, 1), fr = '#b4b0a2'; b.kind = 0; bx(cx, y, hD + 0.02, w + 0.14, h + 0.12, 0.05, fr);
       if (hh < 0.025) gx(cx, y + 0.06, hD + 0.045, w, h, 0.04, '#f0b860'); else if (hh < 0.13) { b.kind = 1; const [px, pz] = P(cx, hD + 0.05); b.pbox(px, y + 0.06, pz, w, h, 0.04, ry, WOOD, { sw: 0.2, sd: seed }); }
       else { const br = hh < 0.3; b.kind = KD(6, br ? 0.8 : 0); bx(cx, y + 0.06, hD + 0.045, w, h, 0.04, GLS[Math.floor(hh * 40) % 4]); b.kind = 0; if (br && hh < 0.2) bx(cx, y + h + 0.16, hD + 0.012, w + 0.1, 0.34, 0.02, '#3a3a38'); else if (hh > 0.72) bx(cx, y + 0.06, hD + 0.07, w, h * 0.45, 0.02, ['#8a8f94', '#9a8f7a', '#7f8a8a'][Math.floor(hh * 30) % 3]); bx(cx + w * 0.16, y + 0.06, hD + 0.075, 0.05, h, 0.02, fr); } };
@@ -4812,14 +4930,24 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   const SIL = ['#a9a69c', '#b3b0a5', '#9d9a90', '#aaa397', '#bcb8ac'], GDOOR = ['#5f6f5a', '#6a4a3c', '#566a7a', '#7a7468', '#4f5a52', '#7a3f34'];
   function garage(b, g, x, z, ry, i) { const P = L(x, z, ry), bx = lbox(b, P, ry), k0 = b.kind, hh = hsh(x, i, z, 5); b.kind = 3; b.pbox(x, 0, z, 3.2, 2.5, 5.0, ry, i % 3 === 1 ? BRICK : SIL, { sw: 0.84, hz: 1, top: '#3a3c40', sd: i });
     b.kind = 0; bx(0, 2.5, 0, 3.4, 0.14, 5.3, '#34363a'); bx(0, 2.1, 2.52, 2.8, 0.14, 0.08, '#55585c'); b.kind = KD(10, 0.25 + hh * 0.5); bx(0, 0.05, 2.52, 2.5, 2.05, 0.06, GDOOR[i % 6]);
-    b.kind = 0; bx(0.62, 0.05, 2.555, 0.04, 1.75, 0.02, '#2a2c30'); bx(0.2, 0.05, 2.555, 0.04, 1.75, 0.02, '#2a2c30'); bx(-0.1, 1.0, 2.57, 0.12, 0.16, 0.03, '#2a2c30'); bx(-0.9, 1.6, 2.555, 0.34, 0.24, 0.02, '#c9c5b6'); b.kind = k0; }
+    b.kind = 0; bx(0.62, 0.05, 2.555, 0.04, 1.75, 0.02, '#2a2c30'); bx(0.2, 0.05, 2.555, 0.04, 1.75, 0.02, '#2a2c30'); bx(-0.1, 1.0, 2.57, 0.12, 0.16, 0.03, '#2a2c30'); bx(-0.9, 1.6, 2.555, 0.34, 0.24, 0.02, '#c9c5b6'); wornRoof(b,P,bx,3.4,5.3,2.64,i,false);
+    detailQuad(b,VV(P),3,[-1.2,.08,2.591],[1.2,.08,2.591],[1.2,2.08,2.591],[-1.2,2.08,2.591]);
+    bx(0,.83,2.61,.26,.045,.08,'#999382');bx(.02,.67,2.64,.14,.18,.07,'#4b493e');bx(.02,.7,2.68,.025,.04,.015,'#191c1b'); b.kind = k0; }
   function rakushka(b, x, z, ry, i) { const V = VV(L(x, z, ry)), k0 = b.kind, col = C(['#8a9298', '#7f8a84', '#9a968a'][i % 3]); b.kind = KD(10, 0.3 + (i % 3) * 0.15); slab(b, V, 0, 1.5, [-2.3, 2.3, 1.3], [-2.3, 2.3, 1.3], { s: col }); slab(b, V, 1.5, 2.05, [-2.3, 2.3, 1.3], [-2.3, 1.0, 1.3], { s: col, t: col.clone().multiplyScalar(1.08) }); b.kind = k0; }
   function po2(b, x, z, ry, n, sd) { const P = L(x, z, ry), bx = lbox(b, P, ry), k0 = b.kind; for (let i = 0; i < n; i++) { const lx = (i - (n - 1) / 2) * 2.5, h = hsh(sd, i, 2, 2); if (h < 0.1) continue; b.kind = 0; bx(lx - 1.1, 0, 0, 0.3, 0.3, 0.5, '#7f7f7a'); bx(lx + 1.1, 0, 0, 0.3, 0.3, 0.5, '#7f7f7a');
       if (h < 0.22) { const [px, pz] = P(lx, 1.1); b.kind = 13; b.box(px, 0, pz, 2.46, 0.14, 1.9, '#8f8f88', ry + 0.12); continue; } b.kind = 13; bx(lx, 0.12, 0, 2.46, 1.9, 0.14, h > 0.8 ? '#a09f96' : '#96968f'); } b.kind = k0; }
   function busstop(b, g, x, z, ry) { const P = L(x, z, ry), bx = lbox(b, P, ry), k0 = b.kind; b.kind = 12; bx(0, 0, 0.2, 5.4, 0.06, 2.8, '#55575a', { var: 0.02 }); b.kind = 4; bx(0, 0.06, -0.9, 4.2, 2.3, 0.16, '#8f918c'); bx(-2.02, 0.06, -0.2, 0.16, 2.3, 1.4, '#8a8c88'); bx(2.02, 0.06, -0.2, 0.16, 2.3, 1.4, '#8a8c88');
     b.kind = 0; bx(0, 0.5, -0.81, 3.9, 0.36, 0.02, '#5f7f8f'); bx(0, 0.92, -0.81, 3.9, 0.2, 0.02, '#a89a6a'); bx(0, 1.18, -0.81, 3.9, 0.12, 0.02, '#8a5a4a'); bx(0, 2.36, -0.1, 4.7, 0.16, 2.1, '#6f7170');
     b.kind = 1; bx(0, 0.46, -0.55, 2.8, 0.08, 0.42, '#6e5238'); b.kind = 0; bx(-1.1, 0.06, -0.55, 0.1, 0.4, 0.36, '#4a4c50'); bx(1.1, 0.06, -0.55, 0.1, 0.4, 0.36, '#4a4c50'); const [ux, uz] = P(2.6, -0.3); b.cyl(ux, 0, uz, 0.2, 0.46, '#5f6a54', 6, 0.27);
-    bx(3.1, 0, 0.7, 0.08, 2.7, 0.08, '#4a4c50'); bx(3.1, 2.15, 0.74, 0.56, 0.46, 0.04, '#c9a53a'); bx(3.1, 2.27, 0.765, 0.22, 0.22, 0.02, '#2a2c30'); b.kind = k0; }
+    bx(3.1, 0, 0.7, 0.08, 2.7, 0.08, '#4a4c50'); bx(3.1, 2.15, 0.74, 0.56, 0.46, 0.04, '#c9a53a'); bx(3.1, 2.27, 0.765, 0.22, 0.22, 0.02, '#2a2c30'); const V=VV(P);
+    detailQuad(b,V,6,[-1.9,1.32,-.806],[.62,1.32,-.806],[.62,2.25,-.806],[-1.9,2.25,-.806]);
+    detailQuad(b,V,5,[.83,1.12,-.798],[1.55,1.12,-.798],[1.55,2.16,-.798],[.83,2.16,-.798]);
+    detailQuad(b,V,5,[2.83,1.05,.795],[3.37,1.05,.795],[3.37,1.94,.795],[2.83,1.94,.795]);
+    detailQuad(b,V,6,[-1.92,.65,-.79],[-.75,.65,-.79],[-.75,1.4,-.79],[-1.92,1.4,-.79]);
+    b.kind=28;for(const xx of [-2.03,2.03])bx(xx,.06,.48,.09,2.3,.09,'#82715a');
+    bx(0,2.34,.8,4.7,.08,.08,'#7c6c56');detailTop(b,P,0,0,2.529,-.1,4.7,2.1);
+    b.kind=0;b.beam(V(-1.95,.1,-.806),V(-1.52,.48,-.806),.025,'#47483e');b.beam(V(-1.52,.48,-.806),V(-1.66,.92,-.806),.025,'#47483e');
+    b.cyl(ux,.45,uz,.28,.045,'#343a32',8);b.cyl(ux,.496,uz,.18,.003,'#171e1b',8);bx(2.57,.01,.06,.22,.02,.18,'#b2a78d'); b.kind = k0; }
   function kiosk(b, g, x, z, ry) { const P = L(x, z, ry), bx = lbox(b, P, ry), k0 = b.kind; b.kind = KD(10, 0.35); bx(0, 0, 0, 2.4, 1.9, 2.0, '#5f7386'); bx(0, 1.9, 0, 2.44, 0.4, 2.04, '#b9b6aa'); b.kind = KD(6, 0.5); bx(0, 0.98, 1.02, 1.6, 0.8, 0.04, '#1d232b');
     b.kind = 0; for (let i = 0; i < 4; i++) bx(-0.6 + i * 0.4, 0.98, 1.05, 0.04, 0.8, 0.02, '#4a4c50'); bx(0, 0.9, 1.14, 1.8, 0.06, 0.26, '#6f7170'); bx(0, 2.3, 0.25, 2.7, 0.1, 2.7, '#3f4246'); bx(0, 2.0, 1.04, 1.5, 0.22, 0.02, '#8a5a4a'); b.kind = k0; }
   /* детская площадка: песочница с «грибком», «ракета», качели, «паутинка», горка */
@@ -4926,7 +5054,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
     for (const t of S.turs || []) if (t.pt != null && t.pt < Sim.NPT[S.yard]) turret(b, g, S, t);
     // лес, свалка с гаражами, дорога с фонарями, руины
     b.mute = 0; Sim.FOREST.forEach((t, i) => { if (inRect(kr, t.x, t.z, 0.9)) return; if (S.trees[i] > 0) tree(b, t.x, t.z, t.s, t.birch); else if (S.trees[i] > -1e8) { b.cyl(t.x, 0, t.z, 0.24 * t.s, 0.35, '#6a4e34', 6); b.cyl(t.x, 0.35, t.z, 0.2 * t.s, 0.02, '#c9a274', 6); } });
-    b.mute = 1; Sim.HEAPS.forEach((_, i) => { rs(500 + i * 13); const h = Sim.heapPos(S, i), n = S.heaps[i]; if (n <= 0) { b.box(h.x, 0, h.z, 1.4, 0.08, 1.2, '#4a4844', i); return; } for (let k = 0; k < Math.ceil(n / 2); k++) b.box(h.x + rr(-0.4, 0.4), k * 0.26, h.z + rr(-0.4, 0.4), rr(0.7, 1.3), 0.26, rr(0.6, 1.1), ['#6c727a', '#7a4a36', '#565d68', '#6a3a30', '#5f6a54'][(i + k) % 5], rr(0, 3)); if (i % 3 === 0) { b.cyl(h.x + 0.9, 0, h.z + 0.7, 0.4, 0.26, '#26262a', 8); b.cyl(h.x + 0.9, 0.26, h.z + 0.7, 0.24, 0.02, '#3a3a40', 8); } });
+    b.mute = 1; Sim.HEAPS.forEach((_, i) => { rs(500 + i * 13); const h = Sim.heapPos(S, i), n = S.heaps[i]; if (n <= 0) { b.box(h.x, 0, h.z, 1.4, 0.08, 1.2, '#4a4844', i); return; } junkHeap(b,h.x,h.z,n,i); });
     S.vehs.filter(v => v.type !== 'heli').slice(Sim.parkCap(S)).forEach((v, i) => veh(b, g, v.type, Rr + 5.5 + i * 5.4, 5.8, 1.2 + i * 0.3, v.fixed, 0.8));
     { const hv = S.vehs.find(v => v.type === 'heli'), pd = Sim.PAD(S); if (hv) { helipad(b, pd.x, pd.z); heli(b, g, pd.x, pd.z, 0.55, { wreck: !hv.fixed, rust: hv.fixed ? 0.15 : 0.8, lit: hv.fixed, away: hv.away }); } }
 
@@ -5425,7 +5553,7 @@ mat4 crowdM() { float y = (iSlot + 0.5) / boneTexSize.y, dx = 1.0 / boneTexSize.
   }
   function top(p) { const a = actors.get(p.id), sit = a && a.kind === 'sit' ? 0.62 : 1, q = project(p.x + (a ? a.ox || 0 : 0) + (a ? a.sx || 0 : 0), (a ? a.y || 0 : 0) + (a && a.m ? a.m.H : figH(p.look)) * sit + 0.22, p.z + (a ? a.oz || 0 : 0) + (a ? a.sz || 0 : 0)); return { x: q.x, y: q.y }; }
   root.__models = { Bat, house, store, shop, kitchen, infirm, park, pen, tower, heli, smokers };
-  root.View = { fling, get flies() { return flies.map(f => [Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.z * 10) / 10, Math.round(f.t * 100) / 100]); }, look(x, z, u) { tgt.x = x; tgt.z = z; if (u) upp = snapU(u); setCam(); }, get strikes() { return strikes; }, get mode() { return MODE; }, setMode(m) { MODE = m === '3d' ? '3d' : '2d'; try { localStorage.setItem('dvor14.figs', MODE); } catch (e) {} actors.clear(); zactors.clear(); dogs.length = 0; guestA = prowlA = null; crowd.visible = MODE === '3d'; Puppets.blobs.visible = MODE === '3d'; for (const B of batches.values()) B.mesh.visible = false; }, dogJoy(i) { if (dogs[i || 0]) dogs[i || 0].joy = 1.6; }, catPos() { return catA ? { x: catA.x, z: catA.z } : null; }, get wx() { return WX; }, get cam() { return { x: tgt.x, z: tgt.z, upp }; }, init, resize, fit, pan, zoomBy, project, pick, mark, select, handle, frame, top, bigShot, thumb, heliAt() { return lastS && lastS.vehs.some(v => v.type === 'heli') ? Sim.PAD(lastS) : null; }, highlight(h) { hl = h; }, setInsets(i) { ins = i; }, actorY(id) { const a = actors.get(id); return a ? a.y || 0 : 0; }, get night() { return nightK; }, get px() { return PX; }, headAt(x, z, h) { const q = project(x, h == null ? 2.55 : h, z); return q; } };
+  root.View = { loadDetails, fling, get flies() { return flies.map(f => [Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.z * 10) / 10, Math.round(f.t * 100) / 100]); }, look(x, z, u) { tgt.x = x; tgt.z = z; if (u) upp = snapU(u); setCam(); }, get strikes() { return strikes; }, get mode() { return MODE; }, setMode(m) { MODE = m === '3d' ? '3d' : '2d'; try { localStorage.setItem('dvor14.figs', MODE); } catch (e) {} actors.clear(); zactors.clear(); dogs.length = 0; guestA = prowlA = null; crowd.visible = MODE === '3d'; Puppets.blobs.visible = MODE === '3d'; for (const B of batches.values()) B.mesh.visible = false; }, dogJoy(i) { if (dogs[i || 0]) dogs[i || 0].joy = 1.6; }, catPos() { return catA ? { x: catA.x, z: catA.z } : null; }, get wx() { return WX; }, get cam() { return { x: tgt.x, z: tgt.z, upp }; }, init, resize, fit, pan, zoomBy, project, pick, mark, select, handle, frame, top, bigShot, thumb, heliAt() { return lastS && lastS.vehs.some(v => v.type === 'heli') ? Sim.PAD(lastS) : null; }, highlight(h) { hl = h; }, setInsets(i) { ins = i; }, actorY(id) { const a = actors.get(id); return a ? a.y || 0 : 0; }, get night() { return nightK; }, get px() { return PX; }, headAt(x, z, h) { const q = project(x, h == null ? 2.55 : h, z); return q; } };
 })(window);
 
 /* ===== ui.js ===== */
@@ -6553,10 +6681,10 @@ const NARL = {"hello":[["h1","Так. Это твой двор. Двое люд�
   function loop(ts) { const raw = Math.min(0.1, (ts - last) / 1000 || 0); last = ts; if (started && S) { const intro = S.intro >= 0, dt = modal ? 0 : raw * (intro ? 1 : speed); if (dt > 0) Sim.step(S, dt); const was = intro && S.intro < 0; events(); const vdt = modal ? 0 : raw * (intro ? 1 : speed); View.frame(S, vdt); if (vdt > 0) workSound(raw); voxTick(raw); narTick(); labels(); hudT -= raw; if ((hudT <= 0 && !(hold && performance.now() - hold < 1500)) || was) { hudT = 0.25; hud(); if (was) { insets(); View.fit(S); } } saveT += raw; if (saveT > 20 && S.intro < 0) { saveT = 0; saveNow(); } } requestAnimationFrame(loop); }
   async function init() {
     { const st = document.documentElement.style; st.setProperty('--atlas', `url(${BASE}atlas.png)`); st.setProperty('--ico3', `url(${BASE}ico32.webp)`); for (const k of ['panel', 'panel_modal', 'plate', 'btn', 'btn_hover', 'btn_down', 'btn_on', 'alarm', 'alarm_on', 'lamp_red', 'lamp_off', 'lamp_amber', 'frame', 'divider', 'title_plate']) st.setProperty('--k-' + k.replace('_', '-'), `url(${BASE}ui32/${k}.webp)`);      /* v0.32: «Советский пульт» */ { const st0 = $('#start .box'), h1 = st0 && st0.querySelector('h1'); if (h1 && !$('#logo')) { const im = document.createElement('img'); im.id = 'logo'; im.alt = ''; im.src = BASE + (/Last Yard/.test(h1.textContent) ? 'logo_en.webp' : 'logo_ru.webp'); h1.classList.add('vh'); h1.before(im); } } st.setProperty('--cards', `url(${BASE}cards.jpg)`); Sim.setPol(!!window.DVOR_POL); Sim.setMish(!!window.DVOR_MISH); st.setProperty('--fish', `url(${BASE}fish.jpg)`); st.setProperty('--dish', `url(${BASE}dish.jpg)`); st.setProperty('--cards2', `url(${BASE}cards2.jpg)`); st.setProperty('--faces2', `url(${BASE}faces2.jpg)`); st.setProperty('--faces', `url(${BASE}faces.jpg)`); st.setProperty('--city', `url(${BASE}ev_horde.jpg)`); for (const f of ['cards.jpg', 'faces.jpg', 'ev_radio.jpg', 'ev_trip.jpg', 'ev_breach.jpg']) new Image().src = BASE + f; } modal = 'start';
-    try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = BASE + 'atlas.png'; }); AW = im.naturalWidth; AH = im.naturalHeight; View.init($('#cv')); } catch (e) { $('#loadMsg').textContent = 'Не удалось запустить игру: ' + (e && e.message ? e.message : 'нет картинок') + '. Обновите страницу.'; return; }
+    try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = BASE + 'atlas.png'; }); AW = im.naturalWidth; AH = im.naturalHeight; await View.loadDetails(BASE); View.init($('#cv')); } catch (e) { $('#loadMsg').textContent = 'Не удалось запустить игру: ' + (e && e.message ? e.message : 'нет картинок') + '. Обновите страницу.'; return; }
     $('#res').innerHTML = Object.keys(RES).map(k => `<div class="chip" data-k="${k}" title="${RES[k]}">${ic(k, 1.3)}<div><b>0</b><small></small></div></div>`).join('') + `<div class="chip" data-k="ppl" title="Люди и спальные места">${ic('people', 1.3)}<div><b>0</b><small></small></div></div>`;
     document.querySelectorAll('#speed [data-sp]').forEach(b => { b.innerHTML = svgI(['u_pause', 'u_play', 'u_ff', 'u_fff'][+b.dataset.sp], 17); }); { const mb = $('#menuBtn'); if (mb) mb.innerHTML = svgI('u_menu', 18); }      /* v0.31.1: чёткие значки скорости */
-    wire(); $('#loadMsg').textContent = 'Версия 0.40.1 · игра сохраняется сама в этом браузере; сохранения прошлых версий подходят. Звуки — записи с OpenGameArt и BigSoundBank (CC0), музыка — Suno и ElevenLabs, голоса жителей — ElevenLabs.'; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
+    wire(); $('#loadMsg').textContent = 'Версия 0.41.0 · игра сохраняется сама в этом браузере; сохранения прошлых версий подходят. Звуки — записи с OpenGameArt и BigSoundBank (CC0), музыка — Suno и ElevenLabs, голоса жителей — ElevenLabs.'; $('#contBtn').hidden = !store.any(); $('#slotsBtn').hidden = !store.any(); setInterval(music, 3600); setInterval(ambient, 700); setInterval(musTick, 500); document.addEventListener('pointerdown', () => { if (!ac) audioInit(); }, { once: true });
     document.addEventListener('visibilitychange', () => { mHid = document.hidden; if (!ac || !mbus) return; for (const d of mDk) if (d.id && !d.bs) { try { if (mHid) d.el.pause(); else { const pr = d.el.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {} } musTick(); }); requestAnimationFrame(loop);
     // мост для площадок (gp.js): скорость, окна, звук — без вмешательства в логику игры
     window.__dvorCtl = { speed: () => speed, setSpeed: n => { const t = S ? S.tutSpeed : 0; setSpeed(n); if (S) S.tutSpeed = t; }, modal: () => modal, started: () => started, S: () => S,
