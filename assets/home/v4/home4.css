@@ -1,0 +1,153 @@
+/* Tovizy home, December 2026. One signature moment: the 3D model turns into the finished film.
+   Everything after it is a plain answer to "what do you sell and what does it cost". */
+
+/* ---------- hero: model | film ---------- */
+.x-hero { position: relative; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; background: var(--wall); }
+.x-split { position: absolute; inset: 0; --pos: 50%; touch-action: pan-y; }
+.x-split img, .x-split canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.x-split-film { clip-path: inset(0 0 0 var(--pos)); }
+.x-split canvas { opacity: 0; transition: opacity .5s var(--ease); }
+.x-live .x-split canvas { opacity: 1; }
+.x-split-line { position: absolute; z-index: 4; top: 0; bottom: 0; left: var(--pos); width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
+.x-split-line::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--brass-2); box-shadow: 0 0 18px rgba(10, 18, 15, .55); }
+.x-split-line span { position: absolute; left: 50%; top: 46%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 1px solid var(--brass-2); border-radius: 50%; background: rgba(19, 32, 27, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.x-split-line span::before, .x-split-line span::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; border-top: 1px solid var(--ivory); border-left: 1px solid var(--ivory); }
+.x-split-line span::before { left: 11px; transform: translateY(-50%) rotate(-45deg); }
+.x-split-line span::after { right: 11px; transform: translateY(-50%) rotate(135deg); }
+.x-split-line:focus-visible { outline: none; }
+.x-split-line:focus-visible span { outline: 2px solid var(--ivory); outline-offset: 3px; }
+.x-tag { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + 92px); font-size: 13px; font-stretch: 82%; letter-spacing: .03em; color: var(--ivory); text-shadow: 0 1px 12px rgba(10, 18, 15, .9); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
+.x-tag-model { right: calc(100% - var(--pos) + 34px); }
+.x-tag-film { left: calc(var(--pos) + 34px); }
+.x-split[data-edge="l"] .x-tag-model, .x-split[data-edge="r"] .x-tag-film { opacity: 0; }
+.x-hero-scrim { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, rgba(19, 32, 27, .55) 0%, rgba(19, 32, 27, 0) 20%, rgba(19, 32, 27, 0) 42%, rgba(19, 32, 27, .9) 100%); }
+.x-hero-copy { position: absolute; z-index: 5; left: var(--gut); right: var(--gut); bottom: clamp(26px, 5.4vh, 60px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 28px 56px; pointer-events: none; }
+.x-hero-copy a { pointer-events: auto; }
+.x-hero-copy h1 { font-size: clamp(40px, 5.2vw, 96px); line-height: .94; letter-spacing: -.03em; max-width: 15ch; text-shadow: 0 2px 28px rgba(10, 18, 15, .45); }
+.x-hero-copy .lede { margin-top: clamp(14px, 1.8vw, 24px); max-width: 46ch; font-size: clamp(15px, 1.2vw, 18px); color: var(--ivory); opacity: .86; }
+.x-hero-copy .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: clamp(18px, 2.2vw, 30px); }
+.x-hero-facts { display: flex; gap: clamp(22px, 2.6vw, 44px); text-align: left; }
+.x-hero-facts dt { font-size: 13px; font-stretch: 82%; color: var(--ivory-2); }
+.x-hero-facts dd { margin-top: 4px; font-family: var(--serif); font-weight: 300; font-size: clamp(26px, 2.4vw, 40px); line-height: 1; font-variant-numeric: lining-nums; white-space: nowrap; }
+.x-hero-cap { position: absolute; z-index: 5; right: var(--gut); top: calc(env(safe-area-inset-top, 0px) + 92px); max-width: 30ch; font-size: 13px; line-height: 1.45; color: var(--ivory-2); text-align: right; text-shadow: 0 1px 12px rgba(10, 18, 15, .9); display: none; }
+@media (max-width: 900px) {
+  /* on a narrow screen the copy spans the whole width, so the line stops above it */
+  .x-split-line::before { background: linear-gradient(180deg, var(--brass-2) 0%, var(--brass-2) 46%, rgba(210, 181, 124, 0) 62%); box-shadow: none; }
+  .x-hero-copy { grid-template-columns: 1fr; }
+  .x-hero-facts { gap: 26px; }
+  .x-tag { top: calc(env(safe-area-inset-top, 0px) + 78px); }
+}
+@media (max-width: 520px) {
+  .x-hero-copy h1 { font-size: clamp(36px, 10.6vw, 48px); }
+  .x-hero-facts dd { font-size: 26px; }
+  .x-split-line span { top: 34%; }
+}
+
+/* ---------- light rooms ---------- */
+.x-room { background: var(--vellum); color: var(--ink); --ivory-2: var(--ink-2); color-scheme: light; }
+.x-room .tlink { color: var(--ink); }
+.x-room :focus-visible { outline-color: var(--ink); }
+.x-kick { font-family: var(--sans); font-size: 14px; font-stretch: 82%; letter-spacing: .02em; color: var(--ivory-2); margin-bottom: 18px; }
+.x-h2 { font-size: clamp(36px, 5vw, 84px); line-height: .96; max-width: 18ch; }
+.x-lead { margin-top: clamp(18px, 2vw, 28px); max-width: 56ch; font-size: clamp(16px, 1.25vw, 19px); color: var(--ivory-2); }
+
+/* ---------- what you can order ---------- */
+.x-offers { margin-top: clamp(36px, 5vw, 72px); border-top: 1px solid var(--rule); }
+.x-offer { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 2.2fr); gap: 14px clamp(20px, 3vw, 56px); align-items: baseline; padding: clamp(22px, 2.6vw, 36px) 0; border-bottom: 1px solid var(--rule); transition: padding-left .4s var(--ease); }
+.x-offer h3 { font-size: clamp(30px, 3.4vw, 56px); line-height: 1; }
+.x-offer p { max-width: 52ch; color: var(--ink-2); }
+.x-offer p b { color: var(--ink); font-weight: 500; }
+.x-offer .x-price { justify-self: end; text-align: right; }
+.x-offer .x-price b { display: block; font-family: var(--serif); font-weight: 300; font-size: clamp(30px, 3.4vw, 56px); line-height: 1; font-variant-numeric: lining-nums; white-space: nowrap; }
+.x-offer .x-price small { display: block; margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.x-offer .tlink { display: inline-block; margin-top: 12px; }
+@media (hover: hover) and (pointer: fine) { .x-offer:hover { padding-left: 12px; } }
+@media (max-width: 860px) {
+  .x-offer { grid-template-columns: minmax(0, 1fr) auto; }
+  .x-offer p { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 460px) {
+  .x-offer { grid-template-columns: 1fr; }
+  .x-offer .x-price { justify-self: start; text-align: left; }
+  .x-offer p { grid-row: auto; }
+}
+
+/* ---------- one house: views, finishes, film ---------- */
+.x-switch { display: inline-flex; border: 1px solid var(--hair); }
+.x-switch button { min-height: 44px; padding: 0 18px; font-size: 14px; color: var(--ivory-2); transition: background .3s var(--ease), color .3s var(--ease); }
+.x-switch button + button { border-left: 1px solid var(--hair); }
+.x-switch button[aria-pressed="true"] { background: var(--ivory); color: var(--ink); }
+.x-controls { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+/* a pair is a short text with its switches beside the picture they change, so both stay on one screen */
+.x-pair { margin-top: clamp(40px, 5vw, 80px); display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: clamp(24px, 4vw, 72px); align-items: start; }
+.x-pair + .x-pair { margin-top: clamp(64px, 8vw, 128px); }
+.x-pair-flip { grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); }
+.x-pair-flip .x-pair-copy { order: 2; }
+.x-pair h3, .x-film h3 { font-size: clamp(28px, 3vw, 48px); line-height: 1.02; }
+.x-pair p, .x-film p { margin-top: 16px; max-width: 42ch; color: var(--ivory-2); }
+.x-pair .x-note { margin-top: 22px; font-size: 14px; }
+.x-view { position: relative; aspect-ratio: 3 / 2; max-height: 86vh; max-height: 86svh; background: var(--wall-2); overflow: hidden; }
+.x-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s var(--ease); }
+.x-view img.on { opacity: 1; }
+.x-fig-cap { margin-top: 14px; font-size: 14px; color: var(--ivory-2); }
+.x-fig-cap b { font-weight: 400; color: var(--ivory); }
+.x-chips { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; }
+.x-chips button { min-height: 42px; padding: 0 16px; font-size: 14px; border: 1px solid var(--hair); color: var(--ivory-2); transition: background .3s var(--ease), color .3s var(--ease), border-color .3s; }
+.x-chips button[aria-pressed="true"] { background: var(--ivory); border-color: var(--ivory); color: var(--ink); }
+.x-film { margin-top: clamp(64px, 8vw, 128px); }
+.x-film-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 48px; }
+.x-film-head .x-price { font-family: var(--serif); font-weight: 300; font-size: clamp(26px, 2.6vw, 44px); line-height: 1; font-variant-numeric: lining-nums; white-space: nowrap; }
+.x-film-head .x-price small { display: block; margin-top: 8px; font-family: var(--sans); font-size: 14px; color: var(--ivory-2); }
+.x-player { position: relative; margin-top: clamp(24px, 3vw, 44px); aspect-ratio: 16 / 9; background: #0B1310; overflow: hidden; }
+.x-player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.x-play { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; width: 100%; background: linear-gradient(180deg, rgba(11, 19, 16, 0) 40%, rgba(11, 19, 16, .55) 100%); transition: opacity .4s var(--ease); }
+.x-play span { display: inline-flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 26px 0 20px; background: var(--ivory); color: var(--ink); font-size: 15px; font-weight: 500; transition: transform .4s var(--ease); }
+.x-play span::before { content: ""; width: 0; height: 0; border-left: 13px solid var(--ink); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+@media (hover: hover) and (pointer: fine) { .x-play:hover span { transform: scale(1.04); } }
+.x-player.playing .x-play { opacity: 0; pointer-events: none; }
+@media (max-width: 1000px) {
+  .x-pair, .x-pair-flip { grid-template-columns: 1fr; }
+  .x-pair-flip .x-pair-copy { order: 0; }
+  .x-controls { flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 860px) { .x-film-head { grid-template-columns: 1fr; } }
+@media (max-width: 420px) {
+  .x-controls .x-switch { display: flex; width: 100%; }
+  .x-controls .x-switch button { flex: 1 1 0; padding: 0 10px; }
+}
+
+/* ---------- how an order runs ---------- */
+.x-steps { margin-top: clamp(36px, 5vw, 72px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(24px, 3vw, 48px); counter-reset: xs; border-top: 1px solid var(--rule); padding-top: clamp(22px, 2.6vw, 36px); }
+.x-steps li { counter-increment: xs; }
+.x-steps li::before { content: counter(xs); display: block; font-family: var(--serif); font-weight: 300; font-size: clamp(40px, 4vw, 64px); line-height: 1; color: var(--ink); margin-bottom: 18px; font-variant-numeric: lining-nums; }
+.x-steps h3 { font-family: var(--sans); font-size: 17px; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
+.x-steps p { margin-top: 8px; color: var(--ink-2); font-size: 15px; }
+.x-aside { margin-top: clamp(28px, 3.4vw, 48px); max-width: 62ch; color: var(--ink-2); }
+@media (max-width: 900px) { .x-steps { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .x-steps { grid-template-columns: 1fr; } }
+
+/* ---------- prices ---------- */
+.x-prices-wrap { background: var(--wall-2); }
+.x-table { margin-top: clamp(32px, 4.4vw, 64px); border-top: 1px solid var(--hair); }
+.x-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5.5fr) clamp(110px, 11vw, 170px); gap: 6px clamp(20px, 3vw, 56px); align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--hair); }
+.x-row dt { font-size: 17px; font-weight: 500; }
+.x-row .what { color: var(--ivory-2); font-size: 15px; }
+.x-row .cost { justify-self: end; text-align: right; font-family: var(--serif); font-weight: 300; font-size: clamp(22px, 2vw, 32px); line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.x-row .cost small { display: block; margin-top: 2px; font-family: var(--sans); font-size: 13px; color: var(--ivory-2); }
+.x-group { margin-top: clamp(34px, 4vw, 56px); font-family: var(--sans); font-size: 14px; font-stretch: 82%; letter-spacing: .02em; color: var(--ivory-3); }
+.x-group + .x-table { margin-top: 12px; }
+.x-terms { margin-top: clamp(36px, 4.4vw, 64px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px clamp(20px, 3vw, 48px); }
+.x-terms dt { font-size: 13px; font-stretch: 82%; color: var(--ivory-3); }
+.x-terms dd { margin-top: 6px; font-size: 15px; color: var(--ivory); max-width: 30ch; }
+.x-also { margin-top: clamp(36px, 4.4vw, 64px); max-width: 70ch; color: var(--ivory-2); }
+.x-also a { color: var(--ivory); }
+@media (max-width: 860px) {
+  .x-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .x-row .what { grid-column: 1 / -1; grid-row: 2; }
+  .x-terms { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 460px) { .x-terms { grid-template-columns: 1fr; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .x-view img, .x-split canvas, .x-offer, .x-play, .x-play span { transition: none; }
+}
