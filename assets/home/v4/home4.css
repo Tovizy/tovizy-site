@@ -22,8 +22,8 @@
 .x-split[data-edge="l"] .x-tag-model, .x-split[data-edge="r"] .x-tag-film { opacity: 0; }
 .x-hero-scrim { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, rgba(19, 32, 27, .55) 0%, rgba(19, 32, 27, 0) 20%, rgba(19, 32, 27, 0) 42%, rgba(19, 32, 27, .9) 100%); }
 .x-hero-copy { position: absolute; z-index: 5; left: var(--gut); right: var(--gut); bottom: clamp(26px, 5.4vh, 60px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 28px 56px; pointer-events: none; }
-.x-hero-copy a { pointer-events: auto; }
-.x-hero-copy h1 { font-size: clamp(40px, 5.2vw, 96px); line-height: .94; letter-spacing: -.03em; max-width: 15ch; text-shadow: 0 2px 28px rgba(10, 18, 15, .45); }
+.x-hero-copy a, .x-hero-copy button { pointer-events: auto; }
+.x-hero-copy h1, .x-hero-copy h2 { font-size: clamp(40px, 5.2vw, 96px); line-height: .94; letter-spacing: -.03em; max-width: 15ch; text-shadow: 0 2px 28px rgba(10, 18, 15, .45); }
 .x-hero-copy .lede { margin-top: clamp(14px, 1.8vw, 24px); max-width: 46ch; font-size: clamp(15px, 1.2vw, 18px); color: var(--ivory); opacity: .86; }
 .x-hero-copy .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: clamp(18px, 2.2vw, 30px); }
 .x-hero-facts { display: flex; gap: clamp(22px, 2.6vw, 44px); text-align: left; }
@@ -42,6 +42,48 @@
   .x-hero-facts dd { font-size: 26px; }
   .x-split-line span { top: 34%; }
 }
+
+/* ---------- the story ----------
+   On a wide screen the first screen stays in place while the visitor scrolls. The same brass line that
+   separates the model from the film then carries the house through everything we sell.
+   Without the "story" class on <html> none of this shows and the page reads as plain sections. */
+.x-story { position: relative; }
+.x-layer, .x-cap, .x-index, .x-hint, .x-wline, .x-mark { display: none; }
+html.story .x-story { height: calc(100vh + 370vh); height: calc(100svh + 370vh); }
+html.story .x-hero { position: sticky; top: 0; }
+html.story .x-mark { display: block; position: absolute; left: 0; top: calc(var(--t) * 1vh); width: 1px; height: 1px; pointer-events: none; }
+html.story .x-layer { display: block; position: absolute; inset: 0; z-index: 1; visibility: hidden; overflow: hidden; clip-path: inset(0 0 0 var(--w, 100%)); }
+html.story .x-layer.x-fade { clip-path: none; opacity: 0; }
+html.story .x-layer.live { visibility: visible; }
+.x-layer img, .x-layer video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(var(--s, 1)); transform-origin: 50% 62%; }
+.x-layer[data-k^="v1"] img { object-position: 50% 14%; }
+.x-layer[data-k="v2"] img { object-position: 50% 46%; }
+html.story .x-wline { display: block; position: absolute; z-index: 2; top: 0; bottom: 0; left: 100%; width: 1px; background: var(--brass-2); box-shadow: 0 0 18px rgba(10, 18, 15, .55); opacity: 0; pointer-events: none; }
+html.story .x-split-line, html.story .x-tag { transition: opacity .3s; }
+html.story .x-deep .x-split-line, html.story .x-deep .x-tag { opacity: 0; pointer-events: none; }
+/* one caption leaves before the next arrives, so two headings never sit on top of each other */
+html.story [data-ch] { opacity: 0; visibility: hidden; transition: opacity .28s var(--ease), visibility .28s, transform .8s var(--ease); }
+html.story [data-ch].on { opacity: 1; visibility: visible; transition: opacity .55s var(--ease) .26s, visibility .55s .26s, transform .9s var(--ease) .26s; }
+html.story .x-cap { display: grid; transform: translateY(20px); }
+html.story .x-cap.on { transform: none; }
+.x-cap-kick { margin-bottom: clamp(10px, 1.2vw, 16px); font-size: 14px; font-stretch: 82%; letter-spacing: .03em; color: var(--brass-2); text-shadow: 0 1px 12px rgba(10, 18, 15, .9); }
+.x-cap .lede b { font-weight: 500; }
+/* in the story the price is the point of each caption, so the first figure is set large */
+.x-cap .x-hero-facts { align-items: flex-end; }
+.x-cap .x-hero-facts div:first-child dd { font-size: clamp(44px, 4.8vw, 88px); letter-spacing: -.02em; }
+html.story .x-index { display: flex; flex-direction: column; align-items: flex-end; position: absolute; z-index: 5; right: calc(var(--gut) - 14px); top: 50%; padding: 8px 14px; background: rgba(19, 32, 27, .46); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transform: translateY(-50%); transition: opacity .4s; }
+.x-index a { position: relative; padding: 6px 0 6px 30px; font-size: 13px; font-stretch: 82%; letter-spacing: .03em; color: var(--ivory); opacity: .66; transition: opacity .3s; }
+.x-index a::before { content: ""; position: absolute; left: 0; top: 50%; width: 0; height: 1px; background: var(--brass-2); transition: width .5s var(--ease); }
+.x-index a.on { opacity: 1; }
+.x-index a.on::before { width: 20px; }
+@media (hover: hover) { .x-index a:hover { opacity: 1; } }
+html.story .x-hint { display: block; position: absolute; z-index: 5; left: 50%; bottom: clamp(18px, 3vh, 30px); padding-bottom: 28px; font-size: 13px; font-stretch: 82%; letter-spacing: .03em; color: var(--ivory); text-shadow: 0 1px 12px rgba(10, 18, 15, .9); transform: translateX(-50%); pointer-events: none; }
+.x-hint::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 20px; background: var(--ivory); transform-origin: 50% 0; animation: x-hint 2s var(--ease) infinite; }
+@keyframes x-hint { 0% { transform: scaleY(0); opacity: 1; } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+html.story .x-hero-scrim { transition: opacity .4s; }
+html.story .x-playing .x-hero-scrim, html.story .x-playing .x-index { opacity: 0; pointer-events: none; }
+html.story .x-playing [data-ch] { opacity: 0; visibility: hidden; }
+html.story #house { display: none; }
 
 /* ---------- light rooms ---------- */
 .x-room { background: var(--vellum); color: var(--ink); --ivory-2: var(--ink-2); color-scheme: light; }
@@ -150,4 +192,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .x-view img, .x-split canvas, .x-offer, .x-play, .x-play span { transition: none; }
+  .x-hint::after { animation: none; }
 }
