@@ -210,6 +210,15 @@
     });
   }
 
+  /* ---------------- other work: each picture is drawn in by the line as it comes into view ---------------- */
+  const tiles = qa('.x-tile');
+  if (tiles.length && hasGsap && !RM) {
+    ScrollTrigger.batch(tiles, { start: 'top 92%', once: true, onEnter: (batch) => {
+      gsap.fromTo(batch.map((t) => q('.x-tile-media', t)), { '--r': 100 }, { '--r': 0, duration: 1.5, ease: 'expo.inOut', stagger: 0.14 });
+      gsap.fromTo(batch.map((t) => q('img', t)), { scale: 1.16 }, { scale: 1, duration: 2.1, ease: 'expo.out', stagger: 0.14, clearProps: 'transform' });
+    } });
+  } else tiles.forEach((t) => q('.x-tile-media', t).style.setProperty('--r', '0'));
+
   /* ---------------- swap pictures: load the hidden one only when it is asked for ---------------- */
   const show = (box, pick) => {
     const imgs = qa('img', box), next = imgs.find(pick);
