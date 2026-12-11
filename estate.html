@@ -33,11 +33,11 @@
 <header class="site-header">
   <div class="wrap">
     <a class="logo" href="./"><img src="assets/brand/logo-sm-light.png" alt="Tovizy" width="60" height="38"></a>
-    <nav class="nav" aria-label="Main"><a href="work">Work</a><a href="services">Services</a><a href="estate">Builders</a><a href="/showcase">Presentations</a><a href="./#studio">Studio</a><a class="btn" href="#contact">Start a project</a></nav>
+    <nav class="nav" aria-label="Main"><a href="/work">Work</a><a href="/services">Services</a><a href="/estate" aria-current="page">Developers</a><a href="/brands">Brands</a><a href="/white-label">Studios</a><a class="btn" href="#contact">Start a project</a></nav>
     <button class="menu-btn" type="button" aria-controls="menu" aria-expanded="false">Menu</button>
   </div>
 </header>
-<div id="menu" class="menu" aria-hidden="true"><nav aria-label="Menu"><a href="work">Work</a><a href="services">Services</a><a href="estate">Builders</a><a href="/showcase">Presentations</a><a href="./#studio">Studio</a><a href="#contact">Start a project</a></nav><p>contact@tovizy.com</p><p class="menu-social"><a href="https://www.instagram.com/tovizystudio/" rel="noopener">Instagram</a><a href="https://www.linkedin.com/in/tovizy/" rel="noopener">LinkedIn</a></p></div>
+<div id="menu" class="menu" aria-hidden="true"><nav aria-label="Menu"><a href="/work">Work</a><a href="/services">Services</a><a href="/estate" aria-current="page">Developers</a><a href="/brands">Brands</a><a href="/white-label">Studios</a><a href="#contact">Start a project</a></nav><p>contact@tovizy.com · US Eastern Time</p><p class="menu-social"><a href="https://www.instagram.com/tovizystudio/" rel="noopener">Instagram</a><a href="https://www.linkedin.com/in/tovizy/" rel="noopener">LinkedIn</a></p></div>
 <main id="main" class="es-page">
 <section class="es-map on-wall" aria-labelledby="es-title">
   <div class="es-scroll" tabindex="-1">
@@ -142,19 +142,22 @@
       <p class="contact-note">A single view is $490 and takes 3–5 business days. We are glad to sign your NDA before you send drawings.</p>
       <dl class="spec">
         <dt>Email</dt><dd><a class="tlink" href="mailto:contact@tovizy.com">contact@tovizy.com</a></dd>
+        <dt>Hours</dt><dd>Mon–Fri · US Eastern Time</dd>
+        <dt>Office</dt><dd>122 Liberal St, Dalhart, TX 79022</dd>
         <dt>Instagram</dt><dd><a class="tlink" href="https://www.instagram.com/tovizystudio/" rel="noopener">@tovizystudio</a></dd>
         <dt>LinkedIn</dt><dd><a class="tlink" href="https://www.linkedin.com/in/tovizy/" rel="noopener">Tovizy</a></dd>
       </dl>
     </div>
-    <form id="project-form" class="form" data-mode="live" data-endpoint="https://formsubmit.co/ajax/63939df8ea43ed2aaa8d864a7de30e62" data-email="contact@tovizy.com">
+    <form id="project-form" class="form" data-mode="live" data-endpoint="/api/contact" data-fallback="https://formsubmit.co/ajax/63939df8ea43ed2aaa8d864a7de30e62" data-email="contact@tovizy.com">
       <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" autocomplete="name" required></div>
-      <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
-      <div class="field full"><label for="f-company">Studio or company</label><input id="f-company" name="company" autocomplete="organization"></div>
+      <div class="field"><label for="f-email">Work email</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
+      <div class="field full"><label for="f-company">Company or development</label><input id="f-company" name="company" autocomplete="organization"></div>
       <div class="field"><label for="f-type">What you need</label><select id="f-type" name="service">
-        <option>Single view</option><option>Set of three views</option><option>Film</option><option>Teaser</option><option>Product video</option><option>Studio subscription</option><option>360° tour or estate site</option><option>Not sure yet</option></select></div>
-      <div class="field"><label for="f-when">When</label><select id="f-when" name="timeline">
+        <option>4K Pre-sales film ($890)</option><option>Interactive estate site (from $4,900)</option><option>Set of three views ($1,290)</option><option>Single view ($490)</option><option>360° model-home tour (from $1,900)</option><option>Dedicated home sales page ($390)</option><option>Not sure yet</option></select></div>
+      <div class="field"><label for="f-when">Timeline</label><select id="f-when" name="timeline">
         <option>As soon as possible</option><option>Within 2–4 weeks</option><option>Next month or later</option></select></div>
-      <div class="field full"><label for="f-msg">About the project</label><textarea id="f-msg" name="message" required placeholder="Community, number of homesites and plans, launch date, and a link to the site plan and elevations"></textarea></div>
+      <div class="field full"><label for="f-files">Attach site plan or elevations <span class="f-opt">(optional · PDF, DWG, RVT, SKP, ZIP, images)</span></label><label class="file-drop" for="f-files" data-file-drop><input id="f-files" name="drawings" type="file" multiple accept=".pdf,.dwg,.dxf,.rvt,.skp,.zip,.rar,.7z,.jpg,.jpeg,.png,.webp,.heic"><span class="file-drop-main" data-file-label>Drop site plan, CAD or PDF drawings here, or click to choose</span></label></div>
+      <div class="field full"><label for="f-msg">About the community</label><textarea id="f-msg" name="message" required placeholder="Community name, number of homesites and plans, target pre-sales launch date, or a folder link"></textarea></div>
       <input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="form-foot"><button class="btn btn-solid" type="submit">Send project details</button><p class="form-status" role="status" aria-live="polite"></p></div>
     </form>
@@ -165,9 +168,9 @@
 </main>
 <footer class="site-footer on-wall">
   <div class="wrap">
-    <a href="./"><img src="assets/brand/logo-sm-light.png" alt="Tovizy" width="48" height="30"></a>
-    <nav aria-label="Contact"><a href="mailto:contact@tovizy.com">contact@tovizy.com</a><a href="https://www.instagram.com/tovizystudio/" rel="noopener">Instagram</a><a href="https://www.linkedin.com/in/tovizy/" rel="noopener">LinkedIn</a></nav>
-    <span>© 2026 Tovizy Studio</span>
+    <a href="/"><img src="assets/brand/logo-sm-light.png" alt="Tovizy" width="48" height="30"></a>
+    <nav aria-label="Contact"><a href="mailto:contact@tovizy.com">contact@tovizy.com</a><a href="/work">Work</a><a href="/services">Services</a><a href="/estate">Developers</a><a href="/brands">Brands</a><a href="/white-label">Studios</a><a href="/privacy">Privacy &amp; Terms</a><a href="https://www.instagram.com/tovizystudio/" rel="noopener">Instagram</a><a href="https://www.linkedin.com/in/tovizy/" rel="noopener">LinkedIn</a></nav>
+    <span>© 2026 Tovizy Studio · Dalhart, TX</span>
   </div>
 </footer>
 <script src="assets/site.js?v=f2877d0a" defer></script>

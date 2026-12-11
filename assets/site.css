@@ -349,6 +349,11 @@ body.menu-open { overflow: hidden; }
 .field select option { background: var(--wall-2); color: var(--ivory); }
 .field textarea { min-height: 120px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-bottom-color: var(--brass); }
+.f-opt { opacity: .68; font-weight: 400; letter-spacing: 0; }
+.file-drop { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding: 13px 16px; border: 1px dashed var(--line); color: var(--fg-2); font-size: var(--fs-s); cursor: pointer; transition: border-color .3s, background .3s, color .3s; }
+.file-drop:hover, .file-drop.drag, .file-drop:focus-within { border-color: var(--brass); background: rgba(184, 154, 99, .06); color: var(--fg); }
+.file-drop.has-files { border-style: solid; border-color: var(--brass); color: var(--fg); }
+.file-drop input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; border: 0; padding: 0; }
 .form-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 8px; }
 .form-status { font-size: var(--fs-s); color: var(--fg-2); }
 .form-status[data-state="ok"] { color: var(--fg); }

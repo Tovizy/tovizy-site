@@ -702,23 +702,113 @@ void main(){
     gsap.utils.toArray('.built figure').forEach((f, i) => gsap.fromTo(f, { clipPath: 'polygon(0% 100%, 50% 100%, 100% 100%, 100% 100%, 0% 100%)' }, { clipPath: 'polygon(0% 0%, 50% 0%, 100% 0%, 100% 100%, 0% 100%)', duration: 1.3, ease: 'expo.inOut', delay: i * 0.12, clearProps: 'clipPath', scrollTrigger: { trigger: f, start: 'top 90%', once: true } }));
   }
 
-  /* ---------------- contact form ---------------- */
+  /* ---------------- contact form + drawing uploads ---------------- */
   const form = D.getElementById('project-form');
   if (form) {
     const status = q('.form-status', form);
-    form.addEventListener('submit', (e) => {
+    const fileInput = q('input[type="file"]', form);
+    const dropBox = q('[data-file-drop]', form);
+    const dropLabel = q('[data-file-label]', form);
+    const defaultDropText = dropLabel ? dropLabel.textContent : '';
+    let pickedFiles = [];
+
+    const fmtMB = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+    const syncFiles = (list) => {
+      pickedFiles = Array.from(list || []).slice(0, 10);
+      if (!dropBox || !dropLabel) return;
+      if (!pickedFiles.length) {
+        dropBox.classList.remove('has-files');
+        dropLabel.textContent = defaultDropText;
+        return;
+      }
+      const total = pickedFiles.reduce((s, f) => s + (f.size || 0), 0);
+      const names = pickedFiles.length === 1 ? pickedFiles[0].name : `${pickedFiles.length} files selected`;
+      dropBox.classList.add('has-files');
+      dropLabel.textContent = `${names} · ${fmtMB(total)}`;
+    };
+
+    if (fileInput) fileInput.addEventListener('change', () => syncFiles(fileInput.files));
+    if (dropBox) {
+      ['dragenter', 'dragover'].forEach((ev) => dropBox.addEventListener(ev, (e) => { e.preventDefault(); dropBox.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach((ev) => dropBox.addEventListener(ev, (e) => { e.preventDefault(); dropBox.classList.remove('drag'); }));
+      dropBox.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) syncFiles(dt.files);
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!form.reportValidity()) return;
-      const data = {}; new FormData(form).forEach((v, k) => { data[k] = v; });
+      const data = {};
+      new FormData(form).forEach((v, k) => { if (k !== 'drawings') data[k] = v; });
       if (data._honey) return;
+
+      const tooBig = pickedFiles.find((f) => f.size > 4400000);
+      if (tooBig) {
+        status.dataset.state = 'error';
+        status.textContent = `"${tooBig.name}" exceeds 4.2 MB per file. Paste a Dropbox or Google Drive link in the message box instead, or attach individual PDF sheets.`;
+        return;
+      }
+
       const btn = q('button[type=submit]', form);
-      btn.disabled = true; status.dataset.state = ''; status.textContent = 'Sending…';
-      data._subject = 'New project inquiry from ' + (data.name || 'tovizy.com'); data._template = 'table';
-      fetch(form.dataset.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
-        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then((res) => { if (!res || String(res.success) !== 'true') throw new Error('not sent'); form.reset(); status.dataset.state = 'ok'; status.textContent = 'Sent. We’ll reply within 24 hours.'; })
-        .catch(() => { status.dataset.state = 'error'; status.textContent = `Your message didn’t send. Email us at ${form.dataset.email} instead.`; })
-        .finally(() => { btn.disabled = false; });
+      btn.disabled = true; status.dataset.state = '';
+      try {
+        const uploaded = [];
+        for (let i = 0; i < pickedFiles.length; i++) {
+          const f = pickedFiles[i];
+          status.textContent = `Uploading drawings (${i + 1}/${pickedFiles.length})…`;
+          const upRes = await fetch('/api/upload?name=' + encodeURIComponent(f.name), {
+            method: 'POST',
+            headers: { 'Content-Type': f.type || 'application/octet-stream' },
+            body: f,
+          });
+          const upJson = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upJson.ok) throw new Error(upJson.error || 'upload_failed');
+          uploaded.push({ name: upJson.name, pathname: upJson.pathname, size: upJson.size });
+        }
+
+        status.textContent = 'Sending…';
+        data.page = location.pathname || '/';
+        data.files = uploaded;
+
+        const endpoint = form.dataset.endpoint || '/api/contact';
+        const fallback = form.dataset.fallback || '';
+        let delivered = false;
+
+        try {
+          const r = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(data),
+          });
+          const res = await r.json().catch(() => ({}));
+          if (r.ok && (res.ok || String(res.success) === 'true')) {
+            delivered = true;
+            if (res.emailed === false && fallback) {
+              const fb = { name: data.name, email: data.email, company: data.company || '', service: data.service || '', timeline: data.timeline || '', message: data.message + (uploaded.length ? '\n\n[Uploaded to Tovizy Blob: ' + uploaded.map((u) => u.pathname).join(', ') + ']' : ''), _subject: 'New project inquiry from ' + (data.name || 'tovizy.com'), _template: 'table' };
+              fetch(fallback, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(fb) }).catch(() => {});
+            }
+          }
+        } catch (_err) {}
+
+        if (!delivered && fallback) {
+          const fb = { name: data.name, email: data.email, company: data.company || '', service: data.service || '', timeline: data.timeline || '', message: data.message, _subject: 'New project inquiry from ' + (data.name || 'tovizy.com'), _template: 'table' };
+          const r2 = await fetch(fallback, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(fb) });
+          const res2 = await r2.json().catch(() => ({}));
+          if (r2.ok && String(res2.success) === 'true') delivered = true;
+        }
+
+        if (!delivered) throw new Error('not_sent');
+        form.reset(); syncFiles([]);
+        status.dataset.state = 'ok';
+        status.textContent = 'Sent. We will reply with a fixed quote within one business day.';
+      } catch (_e) {
+        status.dataset.state = 'error';
+        status.textContent = `Your message didn’t send. Email your drawings to ${form.dataset.email} instead.`;
+      } finally {
+        btn.disabled = false;
+      }
     });
   }
 

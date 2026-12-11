@@ -274,39 +274,122 @@
     cio.observe(c);
   });
 
-  /* Contact form */
+  /* Contact form + drawing uploads */
   var form = document.getElementById("project-form");
   if (form) {
     var status = form.querySelector(".form-status");
-    form.addEventListener("submit", function (e) {
+    var fileInput = form.querySelector('input[type="file"]');
+    var dropBox = form.querySelector("[data-file-drop]");
+    var dropLabel = form.querySelector("[data-file-label]");
+    var defaultDropText = dropLabel ? dropLabel.textContent : "";
+    var pickedFiles = [];
+
+    var fmtMB = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; };
+    var syncFiles = function (list) {
+      pickedFiles = Array.prototype.slice.call(list || [], 0, 10);
+      if (!dropBox || !dropLabel) return;
+      if (!pickedFiles.length) {
+        dropBox.classList.remove("has-files");
+        dropLabel.textContent = defaultDropText;
+        return;
+      }
+      var total = pickedFiles.reduce(function (s, f) { return s + (f.size || 0); }, 0);
+      var names = pickedFiles.length === 1 ? pickedFiles[0].name : pickedFiles.length + " files selected";
+      dropBox.classList.add("has-files");
+      dropLabel.textContent = names + " · " + fmtMB(total);
+    };
+
+    if (fileInput) fileInput.addEventListener("change", function () { syncFiles(fileInput.files); });
+    if (dropBox) {
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropBox.addEventListener(ev, function (e) { e.preventDefault(); dropBox.classList.add("drag"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        dropBox.addEventListener(ev, function (e) { e.preventDefault(); dropBox.classList.remove("drag"); });
+      });
+      dropBox.addEventListener("drop", function (e) {
+        var dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) syncFiles(dt.files);
+      });
+    }
+
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (!form.reportValidity()) return;
       var data = {};
-      new FormData(form).forEach(function (v, k) { data[k] = v; });
+      new FormData(form).forEach(function (v, k) { if (k !== "drawings") data[k] = v; });
       if (data._honey) return;
       if (form.getAttribute("data-mode") === "preview") {
         status.dataset.state = "ok";
         status.textContent = "Preview only. On the live site this sends your project details to " + form.getAttribute("data-email") + ".";
         return;
       }
-      var btn = form.querySelector("button[type=submit]");
-      btn.disabled = true; status.dataset.state = ""; status.textContent = "Sending…";
-      data._subject = "New project inquiry from " + (data.name || "tovizy.com");
-      data._template = "table";
-      fetch(form.getAttribute("data-endpoint"), {
-        method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(data)
-      }).then(function (r) {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      }).then(function (res) {
-        /* FormSubmit answers 200 even when it did not deliver (e.g. "This form needs Activation"),
-           so only a success flag counts as sent; anything else shows the email fallback. */
-        if (!res || String(res.success) !== "true") throw new Error(res && res.message || "not sent");
-        form.reset(); status.dataset.state = "ok"; status.textContent = "Sent. We'll reply within 24 hours.";
-      }).catch(function () {
+
+      var tooBig = pickedFiles.find(function (f) { return f.size > 4400000; });
+      if (tooBig) {
         status.dataset.state = "error";
-        status.textContent = "Your message didn't send. Email us at " + form.getAttribute("data-email") + " instead.";
-      }).finally(function () { btn.disabled = false; });
+        status.textContent = '"' + tooBig.name + '" exceeds 4.2 MB per file. Paste a Dropbox or Google Drive link in the message box instead, or attach individual PDF sheets.';
+        return;
+      }
+
+      var btn = form.querySelector("button[type=submit]");
+      btn.disabled = true; status.dataset.state = "";
+      try {
+        var uploaded = [];
+        for (var i = 0; i < pickedFiles.length; i++) {
+          var f = pickedFiles[i];
+          status.textContent = "Uploading drawings (" + (i + 1) + "/" + pickedFiles.length + ")…";
+          var upRes = await fetch("/api/upload?name=" + encodeURIComponent(f.name), {
+            method: "POST",
+            headers: { "Content-Type": f.type || "application/octet-stream" },
+            body: f
+          });
+          var upJson = await upRes.json().catch(function () { return {}; });
+          if (!upRes.ok || !upJson.ok) throw new Error(upJson.error || "upload_failed");
+          uploaded.push({ name: upJson.name, pathname: upJson.pathname, size: upJson.size });
+        }
+
+        status.textContent = "Sending…";
+        data.page = location.pathname || "/";
+        data.files = uploaded;
+
+        var endpoint = form.getAttribute("data-endpoint") || "/api/contact";
+        var fallback = form.getAttribute("data-fallback") || "";
+        var delivered = false;
+
+        try {
+          var r = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(data)
+          });
+          var res = await r.json().catch(function () { return {}; });
+          if (r.ok && (res.ok || String(res.success) === "true")) {
+            delivered = true;
+            if (res.emailed === false && fallback) {
+              var fb = { name: data.name, email: data.email, company: data.company || "", service: data.service || "", timeline: data.timeline || "", message: data.message + (uploaded.length ? "\n\n[Uploaded to Tovizy Blob: " + uploaded.map(function (u) { return u.pathname; }).join(", ") + "]" : ""), _subject: "New project inquiry from " + (data.name || "tovizy.com"), _template: "table" };
+              fetch(fallback, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(fb) }).catch(function () {});
+            }
+          }
+        } catch (_err) {}
+
+        if (!delivered && fallback) {
+          var fb2 = { name: data.name, email: data.email, company: data.company || "", service: data.service || "", timeline: data.timeline || "", message: data.message, _subject: "New project inquiry from " + (data.name || "tovizy.com"), _template: "table" };
+          var r2 = await fetch(fallback, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(fb2) });
+          var res2 = await r2.json().catch(function () { return {}; });
+          if (r2.ok && String(res2.success) === "true") delivered = true;
+        }
+
+        if (!delivered) throw new Error("not_sent");
+        form.reset(); syncFiles([]);
+        status.dataset.state = "ok";
+        status.textContent = "Sent. We will reply with a fixed quote within one business day.";
+      } catch (_e) {
+        status.dataset.state = "error";
+        status.textContent = "Your message didn't send. Email your drawings to " + form.getAttribute("data-email") + " instead.";
+      } finally {
+        btn.disabled = false;
+      }
     });
   }
 

@@ -1,3 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /for/
+Disallow: /preview/
+Disallow: /games/
+Disallow: /api/
+Disallow: /lot-16
+
 Sitemap: https://tovizy.com/sitemap.xml
