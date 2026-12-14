@@ -218,10 +218,10 @@
     steps.forEach(function (s) { so.observe(s); });
   }
 
-  /* Palette viewer */
-  var viewer = document.querySelector(".viewer");
-  if (viewer) {
+  /* Palette viewer (supports multiple viewers per page) */
+  document.querySelectorAll(".viewer").forEach(function (viewer) {
     var main = viewer.querySelector(".viewer-main"), cap = viewer.querySelector(".caption");
+    if (!main || !cap) return;
     var current = main.querySelector("img");
     viewer.querySelectorAll(".swatches button").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -242,7 +242,7 @@
         if (next.decode) next.decode().then(show, show); else next.onload = show;
       });
     });
-  }
+  });
 
   /* Drawing and render comparison slider */
   document.querySelectorAll(".compare").forEach(function (c) {

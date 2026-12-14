@@ -202,7 +202,7 @@ module.exports = async (req, res) => {
         await sendResendEmail(resendKey, {
           from: fromAddr,
           to: [email],
-          reply_to: "contact@tovizy.com",
+          reply_to: process.env.CONTACT_REPLY_TO || "alex@tovizystudio.com",
           subject: `Got your project details${company ? " (" + company + ")" : ""}`,
           text:
             `Hi ${firstName},\n\n` +
