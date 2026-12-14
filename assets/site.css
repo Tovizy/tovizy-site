@@ -34,13 +34,14 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 84px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   margin: 0; background: var(--wall); color: var(--ivory);
   font-family: var(--f-sans); font-size: var(--fs-m); line-height: 1.6;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-img, video { max-width: 100%; display: block; }
+img, video { max-width: 100%; height: auto; display: block; }
 a { color: inherit; }
 h1, h2, h3, p, dl, dd, figure, blockquote { margin: 0; }
 h1, h2, h3 { font-family: var(--f-serif); font-weight: 300; line-height: 1.04; letter-spacing: -0.015em; text-wrap: balance; }
@@ -992,6 +993,7 @@ h2 em, .lead em { font-style: italic; color: var(--brass); }
 .sv-copy .fee .time { grid-column: 1 / -1; text-align: left; font-size: var(--fs-xs); }
 .sv-copy .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 32px; }
 .sv-fig { position: sticky; top: 100px; margin: 0; }
+.sv-fig > img { width: 100%; height: auto; }
 .sv-flip .sv-copy { order: 2; }
 .sv-est { position: sticky; top: 100px; display: block; aspect-ratio: 3 / 2; overflow: hidden; background: var(--wall-2); }
 .sv-est img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.4s ease, transform 1.6s var(--ease-out); }
